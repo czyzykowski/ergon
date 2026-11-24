@@ -5,7 +5,9 @@ rules for every change you make.
 
 ## Global Expectations
 
-- Keep `CHANGELOG.md` up to date using Keep a Changelog.
+- There is no changelog: git history records what changed. Do not create
+  `CHANGELOG.md`, even where an older spec asks for an entry; put what a user
+  needs to know in `README.md`, and why in `NOTES.md` or an ADR.
 - Maintain root `NOTES.md` with discoveries and decisions.
 - Keep `README.md` current with setup/usage.
 - Update the progress tracker in `NOTES.md` when milestones change.
@@ -121,7 +123,7 @@ ask them.
 
 ## Documentation / Progress Updates
 
-- Update `CHANGELOG.md` for user-visible changes.
+- Update `README.md` for user-visible changes.
 - Update `NOTES.md` with facts/decisions and next steps.
 
 ## Code Quality Pass

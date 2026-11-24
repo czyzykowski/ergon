@@ -14,7 +14,8 @@ CLI for Jira + Clockwork workflows.
 - Client SOW prompt defaults to last selected value.
 - Labels prompt uses Jira labels with search and checkboxes.
 - Epic prompt supports search input.
-- Use `--no-cache` to force fresh Jira metadata.
+- Use `--no-cache` to force fresh Jira metadata; the saved Cache is left as it
+  was.
 
 ### Discovering field values
 
@@ -169,7 +170,10 @@ the intended way for an agent to find out what an issue asks for:
 - `description` is the issue body as markdown, or `null` when there is none.
   Headings, lists, checklists, quotes, rules, code blocks, tables, links and the
   bold/italic/code/strikethrough marks all survive, and can be written straight
-  back with `ergon edit --description`.
+  back with `ergon edit --description`. Inline code inside bold, italics or
+  strikethrough (``**run `x` now**``) is refused on every write before anything
+  reaches Jira, because Jira's code formatting combines only with a link; inline
+  code inside a link is written.
 - `descriptionDegraded` names constructs whose shape markdown could not carry —
   `["panel"]` means the text is all there and the panel is not. It is `[]` when
   the body rendered cleanly, which is also when the body can be written back.
@@ -496,7 +500,9 @@ ergon attachments PCK-12 10423 --download ./att --json
   the named ids — into `<dir>`, creating it if missing. Each lands at
   `<dir>/<id>-<name>`, where `<name>` is the filename with any directory parts
   dropped (`attachment` if nothing usable is left), so two files sharing a name
-  never collide and none can be written outside `<dir>`. Downloaded lines end
+  never collide and none can be written outside `<dir>`. Control characters are
+  stripped, and a name too long for the filesystem is cut, keeping its
+  extension, so that `<id>-<name>` stays within 200 bytes. Downloaded lines end
   with `→ <absolute path>`, and in `--json` each downloaded object gains an
   absolute `path`; `filename` stays Jira's own.
 - Downloads run one at a time, with no progress output, and print once every

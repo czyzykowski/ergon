@@ -37,8 +37,10 @@
 - [x] Assigning an issue to the operator (`--assignee me|none` on `new`, `edit`)
 - [x] Naming an issue's Reporter (`reporter` on `ergon get`)
 - [x] Searching issues as data (`ergon search --json`)
-- [x] `ergon new` behind one module, `fileNewIssue`, and its fixes (see
-      CHANGELOG)
+- [x] `ergon new` behind one module, `fileNewIssue`, and its fixes: an
+      Interactive run inherits labels and Client SOW from the Epic and falls
+      back to configured labels, `--sprint <name>` needs no terminal,
+      `--no-cache` works, and the parent search escapes backslashes
 - [x] Mutation testing: `deno task mutate`, and `mutate:diff` in the pre-push
       hook
       ([ADR 0020](docs/adr/0020-mutation-testing-runs-before-push-not-in-ci.md))
@@ -177,15 +179,21 @@
 - Checks are split by cost. The pre-commit hook runs `deno task check:static`
   (fmt, lint, type check of `src`, `tests` and `scripts`; about 0.7s) and
   `deno task check:comments`, and CI (`.github/workflows/ci.yml`) runs the full
-  `deno task check`, `deno task check:nix` and `scripts/check-changelog.ts`.
-  There is no pre-push hook: it would only repeat CI. The CHANGELOG check fails
-  a pushed `feat` or `fix` commit that changes `src/` without `CHANGELOG.md`;
-  work lands on `develop` without PRs, so it checks commits, not a PR's diff.
-  Over the history so far it flags 4 of 50 such commits, and no `refactor` (none
-  touch the CHANGELOG, rightly). `deno.json` excludes `.claude/`, `.scratch/`,
-  `.direnv/` and `coverage/`. Before that, `deno test` also ran the tests of
-  every worktree under `.claude/worktrees/` (978 tests and 15s instead of 318
-  and 3s), and `deno fmt --check` failed on untracked notes in `.scratch/`.
+  `deno task check`, `deno task check:nix` and `check:comments`. The pre-push
+  hook runs only mutation testing of the branch's changes, which CI does not
+  ([ADR 0020](docs/adr/0020-mutation-testing-runs-before-push-not-in-ci.md)).
+  `deno.json` excludes `.claude/`, `.scratch/`, `.direnv/` and `coverage/`.
+  Before that, `deno test` also ran the tests of every worktree under
+  `.claude/worktrees/` (978 tests and 15s instead of 318 and 3s), and
+  `deno fmt --check` failed on untracked notes in `.scratch/`.
+
+- The repo keeps no changelog (decided 2026-11-24): git history records what
+  changed, and the README what ergon does. `CHANGELOG.md` was deleted along with
+  CI's `scripts/check-changelog.ts`, which had failed a `feat` or `fix` commit
+  touching `src/` without it. What only the changelog said — inline code inside
+  formatting is refused, how downloaded filenames are cleaned, what `--no-cache`
+  does to the saved Cache — moved into the README. Older specs still ask for
+  CHANGELOG entries; AGENTS.md says to ignore them.
 
 - Jira's `/rest/api/3/search/jql` answers an unknown project key or status name
   with `{"issues":[],"isLast":true}`: no error, no warning. `search --project`
