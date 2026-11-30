@@ -152,6 +152,9 @@ function truncated(response: RecordedResponse): Response {
     new ReadableStream({
       start(controller) {
         controller.enqueue(bytes.slice(0, bytes.length / 2));
+      },
+      async pull(controller) {
+        await afterPendingWrites();
         controller.error(new Error("Body truncated by the replay"));
       },
     }),
@@ -160,6 +163,10 @@ function truncated(response: RecordedResponse): Response {
       headers: { ...response.headers, "content-length": `${bytes.length}` },
     },
   );
+}
+
+function afterPendingWrites(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 const REQUEST_FIELDS = ["method", "path", "query", "body"] as const;
