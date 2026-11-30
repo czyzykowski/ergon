@@ -57,6 +57,31 @@
       `/rest/api/3/user/assignable/search`, refusing a name that fits several
       people (`matt` fits two on PCK).
 
+### Specs from the agent-usage retro
+
+Seven specs in `specs/` (local working material), in any order that keeps every
+"after" below. A spec with no "after" can start now.
+
+- [ ] Free Jira Cloud site for recording, and its API token (ADR 0018). The
+      operator creates it.
+- [ ] Replay server, the first slice of `partial-failures.md`. After: the free
+      site.
+- [ ] `local-timers.md`
+- [ ] `check-bodies.md`
+- [ ] `json-contract.md`. After: replay server.
+- [ ] `one-interface.md`. After: `local-timers.md`, `json-contract.md`.
+- [ ] The rest of `partial-failures.md`. After: replay server,
+      `one-interface.md`.
+- [ ] `arguments-and-results.md`. After: the whole of `partial-failures.md`,
+      `one-interface.md`.
+- [ ] `tick.md`
+
+The remaining pairs work in either order, and the later spec says what it adds:
+`check-bodies.md` and `arguments-and-results.md` share the project-key cache,
+and the first to land builds it. `tick.md` before `one-interface.md` leaves
+`ticked` for `--json`. Each spec's "Skills made stale" list is applied to the
+skills in `~/.dot` as that spec lands, not at the end.
+
 ## Updates
 
 - Mutation testing is StrykerJS 10 under Deno, through its command runner
