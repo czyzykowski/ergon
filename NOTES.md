@@ -31,7 +31,7 @@ Seven specs in `specs/` (local working material), in any order that keeps every
       is `https://ergontest.atlassian.net`. The account's email and token go in
       `ERGON_RECORD_EMAIL` and `ERGON_RECORD_TOKEN` (`.envrc`), never in the
       repo.
-- [ ] Replay server, the first slice of `partial-failures.md`. After: the free
+- [x] Replay server, the first slice of `partial-failures.md`. After: the free
       site.
 - [ ] `local-timers.md`
 - [ ] `check-bodies.md`
@@ -358,6 +358,45 @@ StrykerJS 10 under Deno, through its command runner (ADR 0020).
   `super(…)` call is still mutated.
 - Killing `deno task mutate` at the hook's limit leaves `.stryker-tmp/` behind,
   which `mutate:diff` then removes.
+
+### Replay server
+
+ADR 0018's replay server and recorder, in `tests/replay/`.
+
+- `deno task record <name> <ergon arguments…>` runs the command against the free
+  site and writes `tests/replay/scenarios/<name>.json`.
+  `deno task record <name>` re-records from the scenario's `liveCommand`. Both
+  need `ERGON_RECORD_EMAIL` and `ERGON_RECORD_TOKEN`. Re-recording `get-issue`
+  unchanged gives a byte-identical file.
+- Before writing, the recorder replays the scenario. It fails on a request the
+  replay cannot answer and on an exit code that differs from the live run's, and
+  refuses a scenario still holding the account's email, id, name or avatar, or
+  the site's host. It will not re-record a `handEdited` scenario.
+- `command` holds placeholders and `liveCommand` the real arguments, because an
+  issue key replays as its rank among the scenario's keys, not its number.
+- Replay is strict in order, yet `getIssue` sends its three requests at once.
+  They arrived in recorded order in 264 of 264 replays, up to 16 at once under
+  CPU load. A fault on any but the last leaves it due while the next arrives,
+  which fails as out of order, so failure tests on `get` need requests that
+  overlapped in the recording accepted in any order. Other `Promise.all`s fan
+  out per board (`sprint.ts`, `board_order.ts`), per issue (`worklogs.ts`) and
+  in `removeWorklog`.
+- Only Jira's platform datetimes (`2026-11-30T17:33:48.031+0100`) become
+  `{{time:N}}`. Agile's `Z` datetimes and bulkfetch's epoch-millisecond
+  `created` stay real, so a replayed issue's dates fall on 2026-01-01 while its
+  Transitions and Sprints keep theirs. `timeZone` in user objects stays too.
+- An id is an `id` field of five or more digits, replaced wherever it appears in
+  text. One that ergon sends as a JSON number would stay real while its source
+  was renumbered, and the recorder's self-check would fail on it.
+- Replays run ergon with `TZ=UTC`, so a local day prints the same everywhere. A
+  command whose requests carry today's date, such as `log` with no date, cannot
+  replay until its test can fix the date.
+- A truncation errors its stream one macrotask after enqueuing half the body.
+  Erroring in the same turn aborts the connection before Deno.serve writes the
+  status, and fetch sees a drop.
+- `tests/run_ergon.ts` gives each spawned ergon a temp `HOME` and the real
+  `DENO_DIR`. Deno keeps its module cache under `HOME`, so a fresh one alone
+  downloads every dependency again.
 
 ### In the Claude sandbox
 
