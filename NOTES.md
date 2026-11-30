@@ -62,8 +62,10 @@
 Seven specs in `specs/` (local working material), in any order that keeps every
 "after" below. A spec with no "after" can start now.
 
-- [ ] Free Jira Cloud site for recording, and its API token (ADR 0018). The
-      operator creates it.
+- [ ] Free Jira Cloud site for recording, and its API token (ADR 0018). The site
+      is `https://ergontest.atlassian.net`. The account's email and token go in
+      `ERGON_RECORD_EMAIL` and `ERGON_RECORD_TOKEN` (`.envrc`), never in the
+      repo.
 - [ ] Replay server, the first slice of `partial-failures.md`. After: the free
       site.
 - [ ] `local-timers.md`
