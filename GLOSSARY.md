@@ -155,6 +155,17 @@ ergon cannot express is refused rather than reduced. To be Degraded and to be
 Expressible are opposites: what reads out whole is what can be written back.
 _Avoid_: lossy, truncated, partial
 
+**Checklist**: A list in a Description whose every line is ticked or not, read
+out and written back as `- [ ]` and `- [x]` markdown. A list is a Checklist
+whole or not at all: Jira has no list that mixes Checklist items with plain
+ones, so ergon refuses to write one. _Avoid_: task list, todo list
+
+**Checklist item**: One line of a Checklist, ticked or not. To tick one is to
+mark it done, which ergon does without rewriting anything else in the
+Description, and so without being a Replacement: nothing is destroyed. Ticking
+an item already ticked changes nothing. ergon has no way to untick one. _Avoid_:
+task, todo, checkbox, action item
+
 **Expressible**: Of a construct ergon carries in both directions — markdown it
 can turn into ADF, and ADF it can turn back into that same markdown. One set
 rather than two, deliberately: what ergon writes is defined to be what it reads
