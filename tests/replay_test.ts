@@ -1,11 +1,19 @@
-import { assertEquals, assertThrows } from "testing/asserts.ts";
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+  assertThrows,
+} from "testing/asserts.ts";
 import {
   type Exchange,
   type LiveRecording,
+  loadScenario,
   normalise,
   replayValue,
+  type Scenario,
   substitute,
 } from "./replay/scenario.ts";
+import { type FaultAt, replayErgon, startReplay } from "./replay/server.ts";
 
 const SITE = "https://example.atlassian.net";
 
@@ -230,4 +238,161 @@ Deno.test("a placeholder replays as a value of its kind", () => {
     ],
   );
   assertThrows(() => replayValue("{{colour:1}}", url), Error, "colour");
+});
+
+Deno.test("get-issue replays to the output it was recorded with", async () => {
+  const scenario = await loadScenario("get-issue");
+
+  assertEquals(await replayErgon("get-issue"), {
+    code: scenario.code,
+    stdout: scenario.stdout,
+    stderr: scenario.stderr,
+  });
+});
+
+const ISSUE = "/rest/api/3/issue/SCRUM-1";
+
+async function issueOnly(): Promise<Scenario> {
+  const scenario = await loadScenario("get-issue");
+  return { ...scenario, exchanges: scenario.exchanges.slice(0, 1) };
+}
+
+async function disposed(replay: AsyncDisposable): Promise<string> {
+  const error = await assertRejects(
+    () => replay[Symbol.asyncDispose](),
+    Error,
+  );
+  return error.message;
+}
+
+Deno.test("a request the scenario did not record fails the replay with what differs", async () => {
+  const replay = startReplay(await issueOnly());
+
+  const answer = await fetch(
+    `${replay.url}/rest/api/3/search/jql?expand=names`,
+    {
+      method: "POST",
+      body: JSON.stringify({ jql: "parent = SCRUM-2" }),
+    },
+  );
+  await answer.body?.cancel();
+
+  assertEquals(answer.status, 501);
+  const message = await disposed(replay);
+  assertStringIncludes(
+    message,
+    "Unrecorded request POST /rest/api/3/search/jql?expand=names",
+  );
+  assertStringIncludes(message, 'method:\n    got      "POST"');
+  assertStringIncludes(
+    message,
+    'path:\n    got      "/rest/api/3/search/jql"\n    recorded "/rest/api/3/issue/SCRUM-1"',
+  );
+  assertStringIncludes(message, 'query:\n    got      {"expand":"names"}');
+  assertStringIncludes(
+    message,
+    'body:\n    got      {"jql":"parent = SCRUM-2"}',
+  );
+});
+
+Deno.test("a recorded request that comes early fails the replay as out of order", async () => {
+  const scenario = await loadScenario("get-issue");
+  const replay = startReplay(scenario);
+  const changelog = substitute(scenario.exchanges[1]?.request, replay.url);
+
+  const answer = await fetch(`${replay.url}${changelog?.path}`, {
+    method: changelog?.method,
+    body: JSON.stringify(changelog?.body),
+  });
+  await answer.body?.cancel();
+
+  assertEquals(answer.status, 501);
+  assertStringIncludes(
+    await disposed(replay),
+    "Request POST /rest/api/3/changelog/bulkfetch is recorded exchange 1, but arrived while exchange 0 was due",
+  );
+});
+
+Deno.test("a recorded exchange left unanswered fails the replay", async () => {
+  const replay = startReplay(await loadScenario("get-issue"));
+
+  assertEquals(
+    await disposed(replay),
+    [
+      "Recorded exchanges were never answered:",
+      `  0: GET ${ISSUE}`,
+      "  1: POST /rest/api/3/changelog/bulkfetch",
+      "  2: POST /rest/api/3/search/jql",
+    ].join("\n"),
+  );
+});
+
+async function recordedIssue(url: string): Promise<void> {
+  const answer = await fetch(`${url}${ISSUE}`);
+  assertEquals(answer.status, 200);
+  assertEquals((await answer.json()).key, "SCRUM-1");
+}
+
+async function withFault(
+  fault: FaultAt["fault"],
+  test: (url: string) => Promise<void>,
+  times?: number,
+): Promise<void> {
+  await using replay = startReplay(await issueOnly(), [
+    { exchange: 0, fault, times },
+  ]);
+  await test(replay.url);
+  await recordedIssue(replay.url);
+}
+
+Deno.test("a stall never answers, so the client's timeout fires", async () => {
+  await withFault({ kind: "stall" }, async (url) => {
+    const error = await assertRejects(
+      () => fetch(`${url}${ISSUE}`, { signal: AbortSignal.timeout(20) }),
+      DOMException,
+    );
+    assertEquals(error.name, "TimeoutError");
+  });
+});
+
+Deno.test("a drop closes the connection before any answer", async () => {
+  await withFault({ kind: "drop" }, async (url) => {
+    await assertRejects(() => fetch(`${url}${ISSUE}`), TypeError);
+  });
+});
+
+Deno.test("a truncation answers the recorded status, then breaks off the body", async () => {
+  await withFault({ kind: "truncate" }, async (url) => {
+    const answer = await fetch(`${url}${ISSUE}`);
+
+    assertEquals(answer.status, 200);
+    await assertRejects(() => answer.text(), TypeError);
+  });
+});
+
+Deno.test("a status fault answers with its status, body and Retry-After", async () => {
+  await withFault(
+    { kind: "status", status: 429, body: "Rate limited", retryAfter: "7" },
+    async (url) => {
+      const answer = await fetch(`${url}${ISSUE}`);
+
+      assertEquals(answer.status, 429);
+      assertEquals(answer.headers.get("retry-after"), "7");
+      assertEquals(await answer.text(), "Rate limited");
+    },
+  );
+});
+
+Deno.test("a fault laid on for two times answers twice before the recording does", async () => {
+  await withFault(
+    { kind: "status", status: 503 },
+    async (url) => {
+      for (const attempt of [1, 2]) {
+        const answer = await fetch(`${url}${ISSUE}`);
+        await answer.body?.cancel();
+        assertEquals(answer.status, 503, `attempt ${attempt}`);
+      }
+    },
+    2,
+  );
 });
