@@ -46,4 +46,7 @@ Reconstructing a day may therefore show entries ergon did not create, which is
 correct and was previously impossible.
 
 Clockwork remains the source for the running timer itself, which Jira does not
-model — a timer is not a Worklog until it stops.
+model — a timer is not a Worklog until it stops. _Superseded by
+[ADR 0015](./0015-a-running-interval-is-local.md): a running Interval is local
+to the machine that started it and is posted to Jira on stop, and Clockwork
+leaves ergon entirely._

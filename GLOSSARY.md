@@ -188,6 +188,16 @@ of removing a neighbour. The mirror of Replacement, which overwrites content in
 place and is guarded precisely because nothing names what it overwrites.
 _Avoid_: delete, destroy, drop
 
+**Unconfirmed**: Of a write that may have reached Jira but whose outcome ergon
+never learned — the answer timed out, the connection dropped, or Jira answered
+with a server error. It is neither failed nor done: Jira may have created the
+issue, added the Comment or logged the time, and nothing in the run can say
+which. A write Jira refused outright is not Unconfirmed; it is known not to have
+happened. An Unconfirmed write is checked before it is repeated, never repeated
+blind — see
+[ADR 0021](./docs/adr/0021-a-write-that-may-have-landed-is-checked-not-repeated.md).
+_Avoid_: failed, lost, pending, may have landed
+
 **Comment**: A dated, authored remark appended to an issue. Comments accumulate
 rather than replace: a new one never overwrites the last, and editing one
 corrects a past utterance rather than restating what the issue currently asks
@@ -206,13 +216,26 @@ to the reader. _Avoid_: file, upload, media
 ### Time
 
 **Worklog**: A record of time spent on an issue. Jira holds them, and every way
-of creating one ends there — Clockwork's timer writes a Worklog, `ergon log`
+of creating one ends there — a stopped Interval becomes a Worklog, `ergon log`
 writes a Worklog, and so does anyone typing into the Jira UI. Jira is therefore
 the only vantage point from which a day is whole, which is why ergon reads time
-from Jira even though it writes it through Clockwork — see
+from Jira — see
 [ADR 0008](./docs/adr/0008-jira-is-the-record-of-logged-time.md). Distinct from
 a Comment, which records what happened rather than how long it took. _Avoid_:
 time entry, log, timesheet
+
+**Interval**: A span of work on one issue that has started and not yet stopped.
+It exists only while open: stopping it turns it into a Worklog, and from then on
+it is only that Worklog — or, if it ran too briefly to be logged, it is
+discarded and leaves nothing behind. An issue has at most one open Interval on a
+machine, whoever started it, so the issue alone names it. Starting work does not
+make it anyone's: the session that opens an Interval has no more claim to stop
+it than any other. _Avoid_: timer, running timer, session
+
+**Ledger**: The set of open Intervals on one machine. Each machine keeps its
+own, and no Ledger sees another's, so a machine's Ledger says nothing about time
+running elsewhere; only Jira, once each Interval is a Worklog, sees the whole
+day. _Avoid_: state, store, timer file
 
 ### Invocation
 
@@ -251,3 +274,7 @@ would be to keep: which Sprint is active was cached once and went on being
 reported as current for months. Distinct from Remembered state: a Cache holds
 facts about Jira, Remembered state holds the operator's past choices. _Avoid_:
 store, snapshot
+
+**Declared**: Of a project the operator has set ergon up for, as distinct from
+the many other projects on the Jira site. Any project on the site can be
+searched; only a Declared one is written to. _Avoid_: configured, known
