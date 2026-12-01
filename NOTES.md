@@ -316,6 +316,11 @@ inverse over the Expressible set.
 - CI runs the tests once, under coverage, through `deno task coverage:check`.
   Raise its two thresholds in `deno.json` as coverage grows, keeping a point of
   slack.
+- `deno test --coverage` exports `DENO_COVERAGE_DIR`, and a spawned ergon that
+  inherits it adds its own coverage, but only when it exits without `Deno.exit`.
+  `spawnErgon` drops the variable, so the floors measure the test process alone:
+  the first replay that exited cleanly pulled every command module in and
+  dropped lines from 70% to 61.5%.
 
 ### Comment check
 

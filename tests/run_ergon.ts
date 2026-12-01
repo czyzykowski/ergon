@@ -33,6 +33,7 @@ export async function spawnErgon(
 ): Promise<Run> {
   const env = { ...Deno.env.toObject(), ...overrides };
   delete env.NO_COLOR;
+  delete env.DENO_COVERAGE_DIR;
 
   const child = new Deno.Command(Deno.execPath(), {
     args: ["run", ...PERMISSIONS_OF_THE_INSTALLED_BINARY, MAIN, ...args],
