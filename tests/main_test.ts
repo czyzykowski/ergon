@@ -1,15 +1,6 @@
-import { dirname, fromFileUrl } from "path/mod.ts";
 import { assert, assertEquals } from "testing/asserts.ts";
-import { resolveConfigPath } from "../src/config.ts";
 import { saveState } from "../src/state.ts";
-
-const MAIN = fromFileUrl(new URL("../src/main.ts", import.meta.url));
-
-interface Run {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
+import { type Run, spawnErgon, withTestHome } from "./run_ergon.ts";
 
 /**
  * ergon as a script would see it: output captured, not a terminal, and
@@ -34,50 +25,6 @@ async function runErgonPiping(
   ...args: string[]
 ): Promise<Run> {
   return await spawnErgon(overrides, args, input);
-}
-
-async function spawnErgon(
-  overrides: Record<string, string>,
-  args: string[],
-  input?: string,
-): Promise<Run> {
-  const env = { ...Deno.env.toObject(), ...overrides };
-  delete env.NO_COLOR;
-
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--allow-net",
-      "--allow-read",
-      "--allow-env",
-      "--allow-write",
-      // As the installed binary has it, so an editor ergon wrongly opened
-      // would really run rather than fail on a permission.
-      "--allow-run",
-      MAIN,
-      ...args,
-    ],
-    clearEnv: true,
-    env,
-    stdin: input === undefined ? "inherit" : "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-
-  if (input !== undefined) {
-    const writer = child.stdin.getWriter();
-    await writer.write(new TextEncoder().encode(input));
-    await writer.close();
-  }
-
-  const { code, stdout, stderr } = await child.output();
-  const decoder = new TextDecoder();
-
-  return {
-    code,
-    stdout: decoder.decode(stdout),
-    stderr: decoder.decode(stderr),
-  };
 }
 
 Deno.test("a usage error prints its message alone on stderr", async () => {
@@ -119,50 +66,6 @@ Deno.test("--version is plain text on stdout, and -V the bare number", async () 
     stderr: "",
   });
 });
-
-/**
- * Runs `test` with a fresh HOME holding a config whose Jira goes nowhere and
- * which declares PCK, so whatever a run reaches it reaches without network.
- * `jiraBaseUrl` points Jira somewhere that answers instead.
- */
-async function withTestHome(
-  test: (env: Record<string, string>) => Promise<void>,
-  jiraBaseUrl = "http://127.0.0.1:9",
-): Promise<void> {
-  const home = await Deno.makeTempDir();
-  // Deno keeps its module cache under HOME, so a fresh HOME alone would
-  // download every dependency again before ergon ran a line.
-  const info = await new Deno.Command(Deno.execPath(), {
-    args: ["info", "--json"],
-  }).output();
-  const { denoDir } = JSON.parse(new TextDecoder().decode(info.stdout));
-  const configPath = resolveConfigPath(home);
-
-  try {
-    await Deno.mkdir(dirname(configPath), { recursive: true });
-    await Deno.writeTextFile(
-      configPath,
-      [
-        "jira:",
-        `  baseUrl: ${jiraBaseUrl}`,
-        "  email: test@example.com",
-        "  apiToken: token",
-        "clockwork:",
-        "  baseUrl: http://127.0.0.1:9",
-        "  apiToken: token",
-        "defaults:",
-        "  projects:",
-        "    PCK:",
-        "      fields:",
-        "        sprintFieldId: customfield_10010",
-      ].join("\n"),
-    );
-
-    await test({ HOME: home, DENO_DIR: denoDir });
-  } finally {
-    await Deno.remove(home, { recursive: true });
-  }
-}
 
 Deno.test("search refuses a project ergon is not configured for", async () => {
   // Jira would answer an unknown key with no issues, so the refusal is the
