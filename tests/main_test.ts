@@ -330,6 +330,16 @@ Deno.test("stop with nothing running says so and succeeds", async () => {
   });
 });
 
+Deno.test("stop reads a key typed in lower case as the upper-case issue key", async () => {
+  await withTestHome(async (env) => {
+    assertEquals(await runErgonWith(env, "stop", "pck-9"), {
+      code: 0,
+      stdout: "PCK-9 not running\n",
+      stderr: "",
+    });
+  });
+});
+
 Deno.test("stop of a key that is not running says so and succeeds", async () => {
   await withTestHome(async (env) => {
     await writeInterval(env.HOME ?? "", "PCK-1", new Date().toISOString());

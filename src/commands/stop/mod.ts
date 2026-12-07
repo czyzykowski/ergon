@@ -26,7 +26,8 @@ export function registerStopCommand(program: Command): void {
       "When it stopped (HH:MM), on the day it started",
     )
     .option("--all", "Stop every open Interval")
-    .action(async (options: StopOptions, issueKey?: string) => {
+    .action(async (options: StopOptions, typedKey?: string) => {
+      const issueKey = typedKey?.toUpperCase();
       const now = new Date();
       const intervals = await chooseIntervals(options, issueKey, now);
 
