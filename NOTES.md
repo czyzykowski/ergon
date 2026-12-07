@@ -33,10 +33,10 @@ Seven specs in `specs/` (local working material), in any order that keeps every
       repo.
 - [x] Replay server, the first slice of `partial-failures.md`. After: the free
       site.
-- [x] `local-timers.md`. Still to do by hand: one live `stop` against Jira
-      Cloud, which confirms Cloud keeps a Worklog's `started` to the second. If
-      it rounds to the minute, `findPostedWorklog` in `src/intervals.ts` must
-      match to the minute instead.
+- [x] `local-timers.md`. A live `stop` on the free site (2026-12-07) confirmed
+      Cloud keeps a Worklog's `started` to the second: an Interval started at
+      `:37` was posted, and its retried `stop` found that Worklog and posted
+      nothing.
 - [ ] `check-bodies.md`
 - [ ] `json-contract.md`. After: replay server.
 - [ ] `one-interface.md`. After: `local-timers.md`, `json-contract.md`.
