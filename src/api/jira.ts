@@ -581,9 +581,15 @@ export class JiraClient {
   }
 
   /** Every Worklog on an issue, by any author. Filtering is the caller's. */
-  async listIssueWorklogs(issueKey: string): Promise<JiraWorklogEntry[]> {
+  async listIssueWorklogs(
+    issueKey: string,
+    started?: StartedWindow,
+  ): Promise<JiraWorklogEntry[]> {
+    const query = started
+      ? `?startedAfter=${started.startedAfter}&startedBefore=${started.startedBefore}`
+      : "";
     const response = await this.request<{ worklogs?: JiraWorklogEntry[] }>(
-      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog`,
+      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog${query}`,
       { method: "GET" },
     );
 
@@ -974,6 +980,11 @@ function optionDisplayValue(value: unknown): string | null {
   }
 
   return null;
+}
+
+export interface StartedWindow {
+  startedAfter: number;
+  startedBefore: number;
 }
 
 export interface WorklogInput {
