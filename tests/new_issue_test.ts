@@ -135,7 +135,6 @@ const FIELDS: ProjectFieldDefaults = {
 function configWith(fields: ProjectFieldDefaults = FIELDS): ErgonConfig {
   return {
     jira: { baseUrl: "https://jira.invalid", email: "e", apiToken: "t" },
-    clockwork: { baseUrl: "https://clockwork.invalid", apiToken: "t" },
     projects: { PCK: "Pickaxe", PGR: "Programme" },
     defaults: { projects: { PCK: { fields }, PGR: { fields } } },
   };

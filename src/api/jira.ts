@@ -581,9 +581,15 @@ export class JiraClient {
   }
 
   /** Every Worklog on an issue, by any author. Filtering is the caller's. */
-  async listIssueWorklogs(issueKey: string): Promise<JiraWorklogEntry[]> {
+  async listIssueWorklogs(
+    issueKey: string,
+    started?: StartedWindow,
+  ): Promise<JiraWorklogEntry[]> {
+    const query = started
+      ? `?startedAfter=${started.startedAfter}&startedBefore=${started.startedBefore}`
+      : "";
     const response = await this.request<{ worklogs?: JiraWorklogEntry[] }>(
-      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog`,
+      `/rest/api/3/issue/${encodeURIComponent(issueKey)}/worklog${query}`,
       { method: "GET" },
     );
 
@@ -976,6 +982,11 @@ function optionDisplayValue(value: unknown): string | null {
   return null;
 }
 
+export interface StartedWindow {
+  startedAfter: number;
+  startedBefore: number;
+}
+
 export interface WorklogInput {
   issueKey: string;
   timeSpentSeconds: number;
@@ -1024,6 +1035,34 @@ export function worklogBody(input: WorklogInput): Record<string, unknown> {
     body.comment = toAdf(input.comment);
   }
   return body;
+}
+
+export function formatJiraDate(date: Date): string {
+  const pad = (value: number, size = 2): string =>
+    String(value).padStart(size, "0");
+  const offsetMinutes = -date.getTimezoneOffset();
+  const offsetSign = offsetMinutes >= 0 ? "+" : "-";
+  const offsetHours = pad(Math.floor(Math.abs(offsetMinutes) / 60));
+  const offsetMins = pad(Math.abs(offsetMinutes) % 60);
+
+  return [
+    date.getFullYear(),
+    "-",
+    pad(date.getMonth() + 1),
+    "-",
+    pad(date.getDate()),
+    "T",
+    pad(date.getHours()),
+    ":",
+    pad(date.getMinutes()),
+    ":",
+    pad(date.getSeconds()),
+    ".",
+    pad(date.getMilliseconds(), 3),
+    offsetSign,
+    offsetHours,
+    offsetMins,
+  ].join("");
 }
 
 /** A Comment as ergon hands it out, and the `ergon comments --json` contract. */

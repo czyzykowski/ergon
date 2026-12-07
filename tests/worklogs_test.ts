@@ -2,6 +2,7 @@ import { assertEquals, assertRejects, assertThrows } from "testing/asserts.ts";
 import type { JiraWorklogEntry } from "../src/api/jira.ts";
 import {
   assembleDay,
+  formatDuration,
   removeWorklog,
   requireRemovableWorklog,
   totalSeconds,
@@ -389,4 +390,21 @@ Deno.test("the listing names what a comment lost, beside the text", () => {
     }]).split("\n")[0],
     "PCK-12  45401  09:00  30m  > Billed to the retainer (degraded: panel)",
   );
+});
+
+Deno.test("a duration reads in hours and minutes, and in seconds only below a minute", () => {
+  const cases: Array<[number, string]> = [
+    [0, "0s"],
+    [45, "45s"],
+    [60, "1m"],
+    [90, "1m"],
+    [3600, "1h"],
+    [3601, "1h 0m"],
+    [4800, "1h 20m"],
+    [4859.9, "1h 20m"],
+  ];
+
+  for (const [seconds, expected] of cases) {
+    assertEquals(formatDuration(seconds), expected, String(seconds));
+  }
 });

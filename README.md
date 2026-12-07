@@ -1,11 +1,14 @@
 # ergon
 
-CLI for Jira + Clockwork workflows.
+CLI for Jira workflows.
 
 ## Setup
 
 - Install Deno.
 - `deno task ergon --help`
+- Upgrading from a version that ran timers through Clockwork: stop any running
+  Clockwork timer first. ergon no longer talks to Clockwork, so it can neither
+  see nor stop one, and the `clockwork:` block in the config is ignored.
 
 ## Usage
 
@@ -283,6 +286,58 @@ ergon search sso --status "In Progress,Blocked"
   unknown key with no issues rather than an error, so a typo would read as
   nothing found. `--status` is not checked, so a misspelt status finds nothing.
 
+### Tracking time
+
+```
+ergon start PCK-12                 # open an Interval on PCK-12
+ergon stop PCK-12                  # log it to Jira as a Worklog
+ergon stop PCK-12 --at 17:30       # it stopped at 17:30 on the day it started
+ergon stop --all                   # stop every open Interval
+ergon status [--json]
+```
+
+```
+Started PCK-12: Fix login redirect
+Logged 1h 20m on PCK-12 (45188)
+```
+
+- An open Interval is a file in this machine's Ledger, `~/.config/ergon/timers/`
+  ([ADR 0015](./docs/adr/0015-a-running-interval-is-local.md)). Several can be
+  open at once, one per issue, so parallel sessions on different issues each
+  keep their own time. Their Worklogs overlap in Jira; ergon does not apportion
+  them.
+- `start` checks the key with Jira first, so a typo fails at once and opens
+  nothing. Starting an issue already open prints
+  `PCK-12 already running since 09:14` and succeeds, so two sessions on one
+  issue never bill it twice. It then lists any other open Intervals. Without a
+  key, an Interactive `start` takes the last issue used; a Non-interactive one
+  fails.
+- `stop KEY` posts that issue's Interval as a Worklog starting when it started,
+  prints the Worklog's id, and deletes the file. A key with nothing open prints
+  `PCK-12 not running` and succeeds, so `ergon stop X && ergon start Y` chains
+  hold.
+- A keyless `stop` succeeds with `not running` when nothing is open. Without a
+  terminal it refuses once anything is open, listing the open Intervals, so a
+  script never stops another session's work. At a terminal it stops the only
+  open Interval, or asks which one.
+- `--at HH:MM` ends the Interval at that local time on the day it started. It
+  must be after the start and not in the future. `--all` takes no key and no
+  `--at`, and exits non-zero when any Interval stayed open.
+- An Interval opened before today is never posted without `--at`:
+  `PCK-12 has been running since Mon 16:38; pass --at HH:MM to say when it stopped`.
+  Every command warns of one on stderr, leaving stdout and `--json` untouched.
+- An Interval under a minute is discarded:
+  `PCK-12 ran under a minute; not logged`.
+- A failed post leaves the Interval open and exits non-zero, so no time is lost
+  to a network error. Before posting, `stop` looks for its own Worklog with the
+  same start on the issue, so a `stop` retried after a post that landed only
+  deletes the file: `PCK-12 was already logged (45188)`.
+- `status` lists one line per open Interval,
+  `PCK-12 Fix login redirect — 1h 12m`, marked `(since Mon 16:38)` when opened
+  before today, or `Timer: none`, then today's logged total. `--json` gives
+  `{"intervals": [{"issueKey", "summary", "startedAt", "elapsedSeconds"}], "todaySeconds", "todayFormatted"}`,
+  with `intervals` ordered by start and `[]` when nothing is open.
+
 ### Reading a day's time
 
 ```
@@ -313,13 +368,13 @@ Total: 4h
   empty when it lost nothing. The human listing appends the same thing as
   `(degraded: panel)`, because degrading is never silent.
 - Only your own worklogs on the day asked for are listed.
-- ergon writes time through Clockwork and reads it back from Jira. Jira sees
-  every worklog — the Clockwork timer, `ergon log`, and anything typed into the
-  Jira UI — so it is the only place a day is whole
+- ergon reads time back from Jira. Jira sees every worklog — a stopped Interval,
+  `ergon log`, and anything typed into the Jira UI — so it is the only place a
+  day is whole
   ([ADR 0008](./docs/adr/0008-jira-is-the-record-of-logged-time.md)).
 - `ergon status` gets today's total from the same reading, so the two cannot
-  disagree. It keeps its own subject — the running timer — and takes no
-  `--date`, because a timer only means anything now.
+  disagree. It keeps its own subject — the open Intervals — and takes no
+  `--date`, because an open Interval only means anything now.
 
 ### Removing a worklog
 

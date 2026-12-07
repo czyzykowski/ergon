@@ -4,13 +4,6 @@ export interface JiraConfig {
   apiToken: string;
 }
 
-export interface ClockworkConfig {
-  baseUrl: string;
-  apiToken: string;
-  timerBaseUrl?: string;
-  userQuery?: string | string[];
-}
-
 export interface ConfigDefaults {
   project?: string;
   epic?: string;
@@ -209,33 +202,16 @@ export interface Worklog {
   descriptionDegraded: string[];
 }
 
-export interface ClockworkWorklog {
-  id?: string | number;
-  issueKey?: string;
-  description?: string;
-  startedAt?: string;
-  started?: string;
-  timeSpentSeconds?: number;
-}
-
-export interface TimerState {
-  issueKey: string;
-  startedAt: string;
-  summary?: string;
-}
-
 export interface ErgonState {
   lastProject?: string;
   lastEpic?: string;
   lastIssueKey?: string;
   lastClientSow?: string;
   cache?: CacheState;
-  timer?: TimerState;
 }
 
 export interface ErgonConfig {
   jira: JiraConfig;
-  clockwork: ClockworkConfig;
   projects?: Record<string, string>;
   defaults?: ConfigDefaults;
   paths?: ConfigPaths;

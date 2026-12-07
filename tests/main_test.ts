@@ -1,4 +1,6 @@
 import { assert, assertEquals } from "testing/asserts.ts";
+import { join } from "path/mod.ts";
+import { listIntervals, resolveLedgerPath } from "../src/ledger.ts";
 import { saveState } from "../src/state.ts";
 import { type Run, spawnErgon, withTestHome } from "./run_ergon.ts";
 
@@ -262,9 +264,209 @@ Deno.test("move with an unknown --to lists the available transitions", async () 
 });
 
 Deno.test("menu without a terminal refuses to start", async () => {
-  assertEquals(await runErgon("menu"), {
-    code: 1,
-    stdout: "",
-    stderr: "ergon menu needs a terminal.\n",
+  await withTestHome(async (env) => {
+    assertEquals(await runErgonWith(env, "menu"), {
+      code: 1,
+      stdout: "",
+      stderr: "ergon menu needs a terminal.\n",
+    });
+  });
+});
+
+const WARSAW = { TZ: "Europe/Warsaw" };
+const MONDAY_LAST_WEEK = "2026-11-30T15:38:00.000Z";
+
+async function writeInterval(
+  home: string,
+  issueKey: string,
+  startedAt: string,
+): Promise<void> {
+  await Deno.mkdir(resolveLedgerPath(home), { recursive: true });
+  await Deno.writeTextFile(
+    join(resolveLedgerPath(home), `${issueKey}.json`),
+    JSON.stringify({ issueKey, startedAt }),
+  );
+}
+
+async function openKeys(home: string): Promise<string[]> {
+  const { intervals } = await listIntervals(home);
+  return intervals.map((interval) => interval.issueKey);
+}
+
+Deno.test("start without a terminal names the key instead of using the last issue", async () => {
+  await withTestHome(async (env) => {
+    await saveState({ lastIssueKey: "PCK-1" }, env.HOME);
+
+    const run = await runErgonWith(env, "start");
+
+    assertEquals(run, {
+      code: 1,
+      stdout: "",
+      stderr: "An issue key is required; pass it to start.\n",
+    });
+    assertEquals(await openKeys(env.HOME ?? ""), []);
+  });
+});
+
+Deno.test("start opens nothing when Jira cannot confirm the issue", async () => {
+  await withTestHome(async (env) => {
+    const run = await runErgonWith(env, "start", "PCK-1");
+
+    assertEquals(run.code, 1);
+    assertEquals(run.stdout, "");
+    assertEquals(await openKeys(env.HOME ?? ""), []);
+  });
+});
+
+Deno.test("stop with nothing running says so and succeeds", async () => {
+  await withTestHome(async (env) => {
+    for (const args of [["stop"], ["stop", "--all"]]) {
+      assertEquals(await runErgonWith(env, ...args), {
+        code: 0,
+        stdout: "not running\n",
+        stderr: "",
+      }, args.join(" "));
+    }
+  });
+});
+
+Deno.test("stop reads a key typed in lower case as the upper-case issue key", async () => {
+  await withTestHome(async (env) => {
+    assertEquals(await runErgonWith(env, "stop", "pck-9"), {
+      code: 0,
+      stdout: "PCK-9 not running\n",
+      stderr: "",
+    });
+  });
+});
+
+Deno.test("stop of a key that is not running says so and succeeds", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", new Date().toISOString());
+
+    assertEquals(await runErgonWith(env, "stop", "PCK-9"), {
+      code: 0,
+      stdout: "PCK-9 not running\n",
+      stderr: "",
+    });
+    assertEquals(await openKeys(env.HOME ?? ""), ["PCK-1"]);
+  });
+});
+
+Deno.test("a keyless stop without a terminal refuses and lists what is running", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", "2026-12-07T08:14:00.000Z");
+
+    const run = await runErgonWith({ ...env, ...WARSAW }, "stop");
+
+    assertEquals(run.code, 1);
+    assertEquals(run.stdout, "");
+    assert(
+      run.stderr.startsWith(
+        "Name the Interval to stop: pass its issue key, or --all. Running:\n" +
+          "  PCK-1 since ",
+      ),
+      run.stderr,
+    );
+    assertEquals(await openKeys(env.HOME ?? ""), ["PCK-1"]);
+  });
+});
+
+Deno.test("a stale Interval is not stopped without --at, and Jira is never asked", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", MONDAY_LAST_WEEK);
+
+    const run = await runErgonWith({ ...env, ...WARSAW }, "stop", "PCK-1");
+
+    assertEquals(run, {
+      code: 1,
+      stdout: "",
+      stderr:
+        "warning: PCK-1 has been running since Mon 16:38; stop it with --at HH:MM\n" +
+        "PCK-1 has been running since Mon 16:38; pass --at HH:MM to say when it stopped\n",
+    });
+    assertEquals(await openKeys(env.HOME ?? ""), ["PCK-1"]);
+  });
+});
+
+Deno.test("stop --all refuses a key or --at alongside it", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", new Date().toISOString());
+
+    assertEquals(await runErgonWith(env, "stop", "PCK-1", "--all"), {
+      code: 1,
+      stdout: "",
+      stderr: "Pass an issue key or --all, not both.\n",
+    });
+    assertEquals(await runErgonWith(env, "stop", "--all", "--at", "17:00"), {
+      code: 1,
+      stdout: "",
+      stderr: "--at needs an issue key; it cannot apply to --all.\n",
+    });
+    assertEquals(await openKeys(env.HOME ?? ""), ["PCK-1"]);
+  });
+});
+
+Deno.test("every command warns on stderr of an Interval opened before today", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", MONDAY_LAST_WEEK);
+
+    assertEquals(await runErgonWith({ ...env, ...WARSAW }, "stop", "PCK-9"), {
+      code: 0,
+      stdout: "PCK-9 not running\n",
+      stderr:
+        "warning: PCK-1 has been running since Mon 16:38; stop it with --at HH:MM\n",
+    });
+  });
+});
+
+Deno.test("a failing command still warns, ahead of its own error", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", MONDAY_LAST_WEEK);
+
+    assertEquals(await runErgonWith({ ...env, ...WARSAW }, "menu"), {
+      code: 1,
+      stdout: "",
+      stderr:
+        "warning: PCK-1 has been running since Mon 16:38; stop it with --at HH:MM\n" +
+        "ergon menu needs a terminal.\n",
+    });
+  });
+});
+
+Deno.test("a usage error is not followed by the Ledger's warnings", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", MONDAY_LAST_WEEK);
+
+    assertEquals(await runErgonWith(env, "stop", "--at"), {
+      code: 1,
+      stdout: "",
+      stderr: 'Missing value for option "--at".\n',
+    });
+  });
+});
+
+Deno.test("an unreadable Ledger is a warning, not a failure", async () => {
+  await withTestHome(async (env) => {
+    await writeInterval(env.HOME ?? "", "PCK-1", MONDAY_LAST_WEEK);
+    await Deno.chmod(resolveLedgerPath(env.HOME ?? ""), 0o000);
+
+    try {
+      const run = await runErgonWith(env, "menu");
+
+      assertEquals(run.code, 1);
+      assertEquals(run.stdout, "");
+      assert(
+        run.stderr.startsWith(
+          `warning: cannot read the Ledger at ${
+            resolveLedgerPath(env.HOME ?? "")
+          }: `,
+        ),
+        run.stderr,
+      );
+      assert(run.stderr.endsWith("\nergon menu needs a terminal.\n"));
+    } finally {
+      await Deno.chmod(resolveLedgerPath(env.HOME ?? ""), 0o700);
+    }
   });
 });

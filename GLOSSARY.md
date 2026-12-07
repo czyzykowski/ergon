@@ -1,8 +1,8 @@
 # ergon
 
-A personal CLI over Jira and Clockwork. Its job is to make the routine parts of
-issue tracking and time logging fast from a terminal, and scriptable when they
-need to run unattended.
+A personal CLI over Jira. Its job is to make the routine parts of issue tracking
+and time logging fast from a terminal, and scriptable when they need to run
+unattended.
 
 ## Language
 

@@ -1,6 +1,6 @@
 # Agent Instructions (ergon)
 
-`ergon` is a Deno CLI for Jira and Clockwork work, with local state.
+`ergon` is a Deno CLI for Jira work, with local state.
 
 ## Where things are recorded
 

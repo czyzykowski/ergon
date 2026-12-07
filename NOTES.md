@@ -33,7 +33,10 @@ Seven specs in `specs/` (local working material), in any order that keeps every
       repo.
 - [x] Replay server, the first slice of `partial-failures.md`. After: the free
       site.
-- [ ] `local-timers.md`
+- [x] `local-timers.md`. A live `stop` on the free site (2026-12-07) confirmed
+      Cloud keeps a Worklog's `started` to the second: an Interval started at
+      `:37` was posted, and its retried `stop` found that Worklog and posted
+      nothing.
 - [ ] `check-bodies.md`
 - [ ] `json-contract.md`. After: replay server.
 - [ ] `one-interface.md`. After: `local-timers.md`, `json-contract.md`.
@@ -74,8 +77,9 @@ link to `specs/`.
 - `downloadAttachment` buffers the whole file before writing. Fine for
   screenshots and logs (a 47 MB JPEG took 5 s); the largest Attachment seen, 804
   MB on GAME-626, was not tried. Streaming to the temp file is the fix.
-- `ClockworkClient.getWorklogs` and `clockwork.userQuery` are used only by
-  `scripts/check-api.ts`, since time is read from Jira (ADR 0008).
+- `ergon log` without `--date` takes today from `toISOString()`, the UTC date,
+  so just after local midnight it logs to yesterday. `stop --at` uses the local
+  date.
 - The standup skill's In Progress rule should read "`statusSince` 7+ days and no
   comment, commit or PR in that window": `statusSince` measures time in status,
   not activity.
@@ -214,6 +218,15 @@ Choices too small for an ADR, and the reason for each.
   a discovery command answering from stale data cannot say it is stale.
   `client-sows` takes the project positionally and never reads
   `state.lastProject`.
+- The stale-Interval warning runs in `main`, after the command, and not on a
+  usage error. cliffy 0.25.7 has no hook after argument parsing (no
+  `globalAction`; an action is a private field), so the alternative was wrapping
+  every command's action. Running after the command also means a `stop --at`
+  that just closed the stale Interval does not warn about it.
+- An Interval's file is written to a `Deno.makeTempFile` in the Ledger and
+  `Deno.link`ed to `<KEY>.json`. `link` fails atomically when the name exists,
+  so of two simultaneous `start`s only one opens the Interval, and a crash
+  leaves a scratch file without `.json`, never half an Interval.
 - A mutation gets `--json` only when it mints an id the caller must then name:
   `comment` does, `edit` does not, since the caller already holds every value it
   rewrites.
@@ -358,6 +371,9 @@ StrykerJS 10 under Deno, through its command runner (ADR 0020).
   finishes closing.
 - `.stryker-tmp/` is excluded in `deno.json`, or `deno test` runs the sandbox's
   copy of every test too.
+- `.direnv` is in Stryker's `ignorePatterns`: Stryker copies every file it does
+  not ignore into its sandbox, and fails (`EISDIR`) on the flake-input links
+  there, which point at store directories.
 - Error-message literals are not mutated (`scripts/stryker-error-messages.ts`):
   which error is thrown is behaviour, the sentence is not. A message built in a
   `super(…)` call is still mutated.
