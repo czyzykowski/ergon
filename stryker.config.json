@@ -18,5 +18,6 @@
   "htmlReporter": { "fileName": "reports/mutation/mutation.html" },
   "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
   "tempDirName": ".stryker-tmp",
+  "ignorePatterns": [".direnv"],
   "tsconfigFile": "stryker-has-no-tsconfig.json"
 }
