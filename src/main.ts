@@ -1,5 +1,4 @@
-import { Command } from "cliffy/command/mod.ts";
-import { ConfigError } from "./config.ts";
+import { Command, ValidationError } from "cliffy/command/mod.ts";
 import { registerAttachmentsCommand } from "./commands/attachments/mod.ts";
 import { registerClientSowsCommand } from "./commands/client_sows/mod.ts";
 import { registerCommentCommand } from "./commands/comment/mod.ts";
@@ -21,6 +20,7 @@ import { registerStatusCommand } from "./commands/status/mod.ts";
 import { registerStopCommand } from "./commands/stop/mod.ts";
 import { registerUnlogCommand } from "./commands/unlog/mod.ts";
 import { registerWorklogsCommand } from "./commands/worklogs/mod.ts";
+import { ledgerWarnings } from "./intervals.ts";
 
 export const MAIN_DESCRIPTION = "CLI for Jira + Clockwork workflows.";
 
@@ -74,21 +74,26 @@ export function buildCommand(): Command {
 }
 
 export async function main(): Promise<void> {
+  let failure: unknown;
+
   try {
     await buildCommand().parse(Deno.args);
   } catch (error) {
-    if (error instanceof ConfigError) {
-      console.error(error.message);
-      Deno.exit(1);
-    }
-
-    if (error instanceof Error) {
-      console.error(error.message);
-      Deno.exit(1);
-    }
-
-    throw error;
+    failure = error;
   }
+
+  if (!(failure instanceof ValidationError)) {
+    for (const warning of await ledgerWarnings(new Date())) {
+      console.error(warning);
+    }
+  }
+
+  if (failure instanceof Error) {
+    console.error(failure.message);
+    Deno.exit(1);
+  }
+
+  if (failure !== undefined) throw failure;
 }
 
 if (import.meta.main) {
