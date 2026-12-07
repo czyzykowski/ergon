@@ -1,5 +1,5 @@
-import { assertEquals } from "testing/asserts.ts";
-import { worklogBody, worklogPath } from "../src/api/jira.ts";
+import { assertEquals, assertMatch } from "testing/asserts.ts";
+import { formatJiraDate, worklogBody, worklogPath } from "../src/api/jira.ts";
 
 Deno.test("worklogBody sends the comment as an ADF document", () => {
   assertEquals(
@@ -51,4 +51,16 @@ Deno.test("an issue key with a character needing escaping is encoded", () => {
     "/rest/api/3/issue/PGR%20642/worklog/45231" +
       "?notifyUsers=false&adjustEstimate=leave",
   );
+});
+
+Deno.test("a Jira date is the local wall clock with its offset, to the millisecond", () => {
+  const instant = new Date(2026, 0, 5, 7, 8, 9, 5);
+
+  const formatted = formatJiraDate(instant);
+
+  assertMatch(
+    formatted,
+    /^2026-01-05T07:08:09\.005[+-]\d{4}$/,
+  );
+  assertEquals(Date.parse(formatted), instant.getTime());
 });

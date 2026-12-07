@@ -1026,6 +1026,34 @@ export function worklogBody(input: WorklogInput): Record<string, unknown> {
   return body;
 }
 
+export function formatJiraDate(date: Date): string {
+  const pad = (value: number, size = 2): string =>
+    String(value).padStart(size, "0");
+  const offsetMinutes = -date.getTimezoneOffset();
+  const offsetSign = offsetMinutes >= 0 ? "+" : "-";
+  const offsetHours = pad(Math.floor(Math.abs(offsetMinutes) / 60));
+  const offsetMins = pad(Math.abs(offsetMinutes) % 60);
+
+  return [
+    date.getFullYear(),
+    "-",
+    pad(date.getMonth() + 1),
+    "-",
+    pad(date.getDate()),
+    "T",
+    pad(date.getHours()),
+    ":",
+    pad(date.getMinutes()),
+    ":",
+    pad(date.getSeconds()),
+    ".",
+    pad(date.getMilliseconds(), 3),
+    offsetSign,
+    offsetHours,
+    offsetMins,
+  ].join("");
+}
+
 /** A Comment as ergon hands it out, and the `ergon comments --json` contract. */
 export function mapComment(comment: JiraCommentResponse): JiraComment {
   const body = renderAdf(comment.body);

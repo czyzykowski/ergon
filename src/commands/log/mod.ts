@@ -1,5 +1,5 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { formatJiraDate, JiraClient } from "../../api/jira.ts";
 import { loadConfig } from "../../config.ts";
 import { loadState, saveState } from "../../state.ts";
 import { omitIfBlank, readRichText } from "../../text_source.ts";
@@ -115,32 +115,4 @@ function resolveStartedAt(date?: string, time?: string): string {
   const started = new Date(year, month - 1, day, hour, minute, 0, 0);
 
   return formatJiraDate(started);
-}
-
-function formatJiraDate(date: Date): string {
-  const pad = (value: number, size = 2): string =>
-    String(value).padStart(size, "0");
-  const offsetMinutes = -date.getTimezoneOffset();
-  const offsetSign = offsetMinutes >= 0 ? "+" : "-";
-  const offsetHours = pad(Math.floor(Math.abs(offsetMinutes) / 60));
-  const offsetMins = pad(Math.abs(offsetMinutes) % 60);
-
-  return [
-    date.getFullYear(),
-    "-",
-    pad(date.getMonth() + 1),
-    "-",
-    pad(date.getDate()),
-    "T",
-    pad(date.getHours()),
-    ":",
-    pad(date.getMinutes()),
-    ":",
-    pad(date.getSeconds()),
-    ".",
-    pad(date.getMilliseconds(), 3),
-    offsetSign,
-    offsetHours,
-    offsetMins,
-  ].join("");
 }
