@@ -46,9 +46,6 @@ Deno.test({
           "  baseUrl: https://example.atlassian.net",
           "  email: test@example.com",
           "  apiToken: token",
-          "clockwork:",
-          "  baseUrl: https://clock.example",
-          "  apiToken: token",
         ].join("\n"),
       );
 
@@ -78,9 +75,6 @@ Deno.test({
         [
           "jira:",
           "  baseUrl: https://example.atlassian.net",
-          "clockwork:",
-          "  baseUrl: https://clock.example",
-          "  apiToken: token",
         ].join("\n"),
       );
 
@@ -96,32 +90,33 @@ Deno.test({
 });
 
 Deno.test({
-  name: "loadConfig rejects missing clockwork settings",
+  name: "loadConfig needs no clockwork settings, and ignores any left behind",
   permissions: { read: true, write: true },
   async fn() {
     const tempDir = await Deno.makeTempDir({ dir: Deno.cwd() });
     const configPath = resolveConfigPath(tempDir);
+    const jira = [
+      "jira:",
+      "  baseUrl: https://example.atlassian.net",
+      "  email: test@example.com",
+      "  apiToken: token",
+    ];
 
     try {
       await Deno.mkdir(
         new URL(".", new URL(`file://${configPath}`)).pathname,
         { recursive: true },
       );
+
+      await Deno.writeTextFile(configPath, jira.join("\n"));
+      assertEquals((await loadConfig(tempDir)).jira.apiToken, "token");
+
       await Deno.writeTextFile(
         configPath,
-        [
-          "jira:",
-          "  baseUrl: https://example.atlassian.net",
-          "  email: test@example.com",
-          "  apiToken: token",
-        ].join("\n"),
+        [...jira, "clockwork:", "  timerBaseUrl: https://clock.example"]
+          .join("\n"),
       );
-
-      await assertRejects(
-        () => loadConfig(tempDir),
-        ConfigError,
-        "clockwork settings",
-      );
+      assertEquals((await loadConfig(tempDir)).jira.apiToken, "token");
     } finally {
       await Deno.remove(tempDir, { recursive: true });
     }
@@ -198,9 +193,6 @@ Deno.test({
           "  baseUrl: https://example.atlassian.net",
           "  email: test@example.com",
           "  apiToken: ${ERGON_TEST_TOKEN}",
-          "clockwork:",
-          "  baseUrl: https://clock.example",
-          "  apiToken: token",
         ].join("\n"),
       );
 
@@ -232,9 +224,6 @@ Deno.test({
           "jira:",
           "  baseUrl: https://example.atlassian.net",
           "  email: test@example.com",
-          "  apiToken: token",
-          "clockwork:",
-          "  baseUrl: https://clock.example",
           "  apiToken: token",
           "defaults:",
           "  projects:",
@@ -273,9 +262,6 @@ Deno.test({
           "jira:",
           "  baseUrl: https://example.atlassian.net",
           "  email: test@example.com",
-          "  apiToken: token",
-          "clockwork:",
-          "  baseUrl: https://clock.example",
           "  apiToken: token",
           "defaults:",
           "  projects:",

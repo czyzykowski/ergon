@@ -8,9 +8,9 @@ export async function loadState(baseDir?: string): Promise<ErgonState> {
 
   try {
     const raw = await Deno.readTextFile(statePath);
-    const parsed = JSON.parse(raw);
+    const { timer: _retiredClockworkTimer, ...state } = JSON.parse(raw);
 
-    return parsed as ErgonState;
+    return state as ErgonState;
   } catch (error) {
     if (error instanceof Deno.errors.NotFound) {
       return {};

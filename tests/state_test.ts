@@ -83,3 +83,34 @@ Deno.test({
     }
   },
 });
+
+Deno.test({
+  name: "a key ergon no longer keeps is dropped on load, and so on save",
+  permissions: { read: true, write: true },
+  async fn() {
+    const tempDir = await Deno.makeTempDir({ dir: Deno.cwd() });
+    const statePath = resolveStatePath(tempDir);
+
+    try {
+      await saveState({ lastIssueKey: "PCK-1" }, tempDir);
+      const saved = JSON.parse(await Deno.readTextFile(statePath));
+      await Deno.writeTextFile(
+        statePath,
+        JSON.stringify({
+          ...saved,
+          timer: { issueKey: "PCK-1", startedAt: "2026-12-04T15:38:00Z" },
+        }),
+      );
+
+      const loaded = await loadState(tempDir);
+      await saveState(loaded, tempDir);
+
+      assertEquals(loaded, { lastIssueKey: "PCK-1" });
+      assertEquals(JSON.parse(await Deno.readTextFile(statePath)), {
+        lastIssueKey: "PCK-1",
+      });
+    } finally {
+      await Deno.remove(tempDir, { recursive: true });
+    }
+  },
+});

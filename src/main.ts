@@ -22,7 +22,7 @@ import { registerUnlogCommand } from "./commands/unlog/mod.ts";
 import { registerWorklogsCommand } from "./commands/worklogs/mod.ts";
 import { ledgerWarnings } from "./intervals.ts";
 
-export const MAIN_DESCRIPTION = "CLI for Jira + Clockwork workflows.";
+export const MAIN_DESCRIPTION = "CLI for Jira workflows.";
 
 export function buildCommand(): Command {
   const program = new Command()

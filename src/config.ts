@@ -77,18 +77,6 @@ function validateRequired(
     );
   }
 
-  if (!config.clockwork) {
-    throw new ConfigError(
-      `Config at ${configPath} must include clockwork settings.`,
-    );
-  }
-
-  if (!config.clockwork.baseUrl || !config.clockwork.apiToken) {
-    throw new ConfigError(
-      `Config at ${configPath} must include clockwork.baseUrl, clockwork.apiToken.`,
-    );
-  }
-
   // A declared project is declared completely. Jira omits an unknown custom
   // field rather than erroring, so a half-configured project reports empty
   // sprints instead of failing — see docs/adr/0007.
