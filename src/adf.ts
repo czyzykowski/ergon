@@ -31,7 +31,7 @@ interface AdfNode {
 }
 
 /** As much of an mdast tree as the mapping reads. */
-interface MdNode {
+export interface MdNode {
   type: string;
   value?: string;
   children?: MdNode[];
@@ -42,6 +42,23 @@ interface MdNode {
   checked?: boolean | null;
   lang?: string | null;
   align?: Array<string | null | undefined>;
+  position: { start: MdPoint; end: MdPoint };
+}
+
+export interface MdPoint {
+  line: number;
+  column: number;
+  offset: number;
+}
+
+export interface Refusal {
+  error: UnexpressibleError;
+  node: MdNode;
+}
+
+export interface Conversion {
+  doc: Record<string, unknown>;
+  refusals: Refusal[];
 }
 
 /** A field read out: the markdown, and what lost its shape getting there. */
@@ -85,18 +102,31 @@ export class UnexpressibleError extends Error {
  * direction that destroys things.
  */
 export function toAdf(markdown: string): Record<string, unknown> {
-  const tree = fromMarkdown(markdown, {
+  const { doc, refusals: [first] } = convert(parseMarkdown(markdown));
+
+  if (first) throw first.error;
+
+  return doc;
+}
+
+export function parseMarkdown(markdown: string): MdNode {
+  return fromMarkdown(markdown, {
     extensions: [gfm()],
     mdastExtensions: [gfmFromMarkdown()],
   }) as unknown as MdNode;
+}
 
+export function convert(tree: MdNode): Conversion {
+  const refusals: Refusal[] = [];
   let tasks = 0;
 
-  return identify({
+  const doc = identify({
     type: "doc",
     version: 1,
-    content: blocksFrom(tree.children ?? [], "doc"),
+    content: blocksFrom(tree.children ?? [], "doc", refusals),
   }, () => `ergon-task-${tasks += 1}`) as Record<string, unknown>;
+
+  return { doc, refusals };
 }
 
 /**
@@ -157,13 +187,16 @@ const NO_ADF_FOR: Record<string, { noun: string; reason: string }> = {
   },
 };
 
-function refuse(node: MdNode): never {
+function refuse(node: MdNode, refusals: Refusal[]): void {
   const known = NO_ADF_FOR[node.type];
 
-  throw new UnexpressibleError(
-    known?.noun ?? `a \`${node.type}\` node`,
-    known?.reason ?? "ADF has nothing to write it as.",
-  );
+  refusals.push({
+    node,
+    error: new UnexpressibleError(
+      known?.noun ?? `a \`${node.type}\` node`,
+      known?.reason ?? "ADF has nothing to write it as.",
+    ),
+  });
 }
 
 /**
@@ -199,40 +232,49 @@ const CONTAINERS = {
 function blocksFrom(
   nodes: MdNode[],
   parent: keyof typeof CONTAINERS,
+  refusals: Refusal[],
 ): AdfNode[] {
   const container = CONTAINERS[parent];
 
-  return nodes.map((node) => {
-    const block = blockFrom(node);
+  return nodes.flatMap((node) => {
+    const block = blockFrom(node, refusals);
+
+    if (block === undefined) return [];
 
     if (!container.allows.has(typeString(block))) {
-      throw new UnexpressibleError(
-        `${nounOf(typeString(block))} inside ${nounOf(parent)}`,
-        container.holds,
-        "Move it out.",
-      );
+      refusals.push({
+        node,
+        error: new UnexpressibleError(
+          `${nounOf(typeString(block))} inside ${nounOf(parent)}`,
+          container.holds,
+          "Move it out.",
+        ),
+      });
     }
 
-    return block;
+    return [block];
   });
 }
 
-function blockFrom(node: MdNode): AdfNode {
+function blockFrom(node: MdNode, refusals: Refusal[]): AdfNode | undefined {
   switch (node.type) {
     case "paragraph":
-      return { type: "paragraph", content: inlineFrom(node.children ?? []) };
+      return {
+        type: "paragraph",
+        content: inlineFrom(node.children ?? [], refusals),
+      };
 
     case "heading":
       return {
         type: "heading",
         attrs: { level: Math.min(Math.max(node.depth ?? 1, 1), 6) },
-        content: inlineFrom(node.children ?? []),
+        content: inlineFrom(node.children ?? [], refusals),
       };
 
     case "blockquote":
       return {
         type: "blockquote",
-        content: blocksFrom(node.children ?? [], "blockquote"),
+        content: blocksFrom(node.children ?? [], "blockquote", refusals),
       };
 
     case "thematicBreak":
@@ -246,13 +288,14 @@ function blockFrom(node: MdNode): AdfNode {
       };
 
     case "list":
-      return listFrom(node);
+      return listFrom(node, refusals);
 
     case "table":
-      return tableFrom(node);
+      return tableFrom(node, refusals);
 
     default:
-      refuse(node);
+      refuse(node, refusals);
+      return undefined;
   }
 }
 
@@ -260,12 +303,15 @@ function blockFrom(node: MdNode): AdfNode {
  * The first row of a GFM table is its header row, which is the only shape GFM
  * has. A Jira table with no header row is therefore readable but not writable.
  */
-function tableFrom(node: MdNode): AdfNode {
+function tableFrom(node: MdNode, refusals: Refusal[]): AdfNode {
   if ((node.align ?? []).some((alignment) => alignment)) {
-    throw new UnexpressibleError(
-      "a column alignment",
-      "A Jira table has no per-column alignment.",
-    );
+    refusals.push({
+      node,
+      error: new UnexpressibleError(
+        "a column alignment",
+        "A Jira table has no per-column alignment.",
+      ),
+    });
   }
 
   return {
@@ -280,26 +326,29 @@ function tableFrom(node: MdNode): AdfNode {
         type: index === 0 ? "tableHeader" : "tableCell",
         content: [{
           type: "paragraph",
-          content: inlineFrom(cell.children ?? []),
+          content: inlineFrom(cell.children ?? [], refusals),
         }],
       })),
     })),
   };
 }
 
-function listFrom(node: MdNode): AdfNode {
+function listFrom(node: MdNode, refusals: Refusal[]): AdfNode {
   const items = node.children ?? [];
   const ticked = items.filter((item) => typeof item.checked === "boolean");
 
   if (ticked.length === items.length && items.length > 0) {
-    return taskListFrom(items);
+    return taskListFrom(items, refusals);
   }
 
   if (ticked.length > 0) {
-    throw new UnexpressibleError(
-      "a list that is only partly a checklist",
-      "A Jira task list is all tasks or none.",
-    );
+    refusals.push({
+      node,
+      error: new UnexpressibleError(
+        "a list that is only partly a checklist",
+        "A Jira task list is all tasks or none.",
+      ),
+    });
   }
 
   return {
@@ -307,42 +356,54 @@ function listFrom(node: MdNode): AdfNode {
     ...(node.ordered ? { attrs: { order: node.start ?? 1 } } : {}),
     content: items.map((item) => ({
       type: "listItem",
-      content: blocksFrom(item.children ?? [], "listItem"),
+      content: blocksFrom(item.children ?? [], "listItem", refusals),
     })),
   };
 }
 
-function taskListFrom(items: MdNode[]): AdfNode {
+function taskListFrom(items: MdNode[], refusals: Refusal[]): AdfNode {
   return {
     type: "taskList",
     content: items.map((item) => ({
       type: "taskItem",
       attrs: { state: item.checked ? "DONE" : "TODO" },
-      content: taskContentFrom(item),
+      content: taskContentFrom(item, refusals),
     })),
   };
 }
 
 /** A Jira task is a single line; anything else in the item has nowhere to go. */
-function taskContentFrom(item: MdNode): AdfNode[] {
+function taskContentFrom(item: MdNode, refusals: Refusal[]): AdfNode[] {
   const blocks = item.children ?? [];
   const [line] = blocks;
 
   if (blocks.length !== 1 || line?.type !== "paragraph") {
-    throw new UnexpressibleError(
-      "a block inside a task",
-      "A Jira task holds one line of text.",
-    );
+    refusals.push({
+      node: item,
+      error: new UnexpressibleError(
+        "a block inside a task",
+        "A Jira task holds one line of text.",
+      ),
+    });
+    return [];
   }
 
-  return inlineFrom(line.children ?? []);
+  return inlineFrom(line.children ?? [], refusals);
 }
 
-function inlineFrom(nodes: MdNode[], marks: AdfNode[] = []): AdfNode[] {
-  return nodes.flatMap((node) => inlineNodeFrom(node, marks));
+function inlineFrom(
+  nodes: MdNode[],
+  refusals: Refusal[],
+  marks: AdfNode[] = [],
+): AdfNode[] {
+  return nodes.flatMap((node) => inlineNodeFrom(node, marks, refusals));
 }
 
-function inlineNodeFrom(node: MdNode, marks: AdfNode[]): AdfNode[] {
+function inlineNodeFrom(
+  node: MdNode,
+  marks: AdfNode[],
+  refusals: Refusal[],
+): AdfNode[] {
   switch (node.type) {
     case "text":
       return textNodes(node.value ?? "", marks);
@@ -351,28 +412,38 @@ function inlineNodeFrom(node: MdNode, marks: AdfNode[]): AdfNode[] {
       return [{ type: "hardBreak" }];
 
     case "inlineCode":
-      refuseMarksAroundCode(marks);
+      refuseMarksAroundCode(node, marks, refusals);
       return node.value
         ? [textNode(node.value, [...marks, { type: "code" }])]
         : [];
 
     case "strong":
-      return inlineFrom(node.children ?? [], [...marks, { type: "strong" }]);
+      return inlineFrom(node.children ?? [], refusals, [
+        ...marks,
+        { type: "strong" },
+      ]);
 
     case "emphasis":
-      return inlineFrom(node.children ?? [], [...marks, { type: "em" }]);
+      return inlineFrom(node.children ?? [], refusals, [
+        ...marks,
+        { type: "em" },
+      ]);
 
     case "delete":
-      return inlineFrom(node.children ?? [], [...marks, { type: "strike" }]);
+      return inlineFrom(node.children ?? [], refusals, [
+        ...marks,
+        { type: "strike" },
+      ]);
 
     case "link":
-      return inlineFrom(node.children ?? [], [
+      return inlineFrom(node.children ?? [], refusals, [
         ...marks,
         { type: "link", attrs: { href: node.url ?? "" } },
       ]);
 
     default:
-      refuse(node);
+      refuse(node, refusals);
+      return [];
   }
 }
 
@@ -387,15 +458,22 @@ const WRAPPING_MARK_NAMES: Record<string, string> = {
  * has no ADF form at all. Jira would reject the document; refusing here names
  * the problem before anything is sent.
  */
-function refuseMarksAroundCode(marks: AdfNode[]): void {
+function refuseMarksAroundCode(
+  node: MdNode,
+  marks: AdfNode[],
+  refusals: Refusal[],
+): void {
   const wrapping = marks.find((mark) => mark.type !== "link");
 
   if (wrapping) {
-    throw new UnexpressibleError(
-      `inline code inside ${WRAPPING_MARK_NAMES[String(wrapping.type)]}`,
-      "Jira's code formatting combines only with a link.",
-      "Move the code out of the formatting, or drop the formatting.",
-    );
+    refusals.push({
+      node,
+      error: new UnexpressibleError(
+        `inline code inside ${WRAPPING_MARK_NAMES[String(wrapping.type)]}`,
+        "Jira's code formatting combines only with a link.",
+        "Move the code out of the formatting, or drop the formatting.",
+      ),
+    });
   }
 }
 
