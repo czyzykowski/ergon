@@ -1,12 +1,15 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { formatJiraDate, JiraClient } from "../../api/jira.ts";
+import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { loadState, saveState } from "../../state.ts";
 import { omitIfBlank, readRichText } from "../../text_source.ts";
+import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
 
 interface LogOptions {
   date?: string;
   description?: string;
+  allow?: SuspectRule[];
   time?: string;
 }
 
@@ -19,6 +22,8 @@ export function registerLogCommand(program: Command): void {
       "--description <description:string>",
       "Worklog description, or '-' to read it from stdin",
     )
+    .type("rule", SUSPECT_RULE_TYPE)
+    .option("--allow <rule:rule>", ALLOW_HELP, { collect: true })
     .option("--time <time:string>", "Start time (HH:MM), used with --date")
     .action(async (options: LogOptions, issueKey: string, duration: string) => {
       const config = await loadConfig();
@@ -34,13 +39,14 @@ export function registerLogCommand(program: Command): void {
         inline: options.description,
         flag: "--description",
         subject: "worklog description",
+        allow: new Set(options.allow),
       });
 
       const worklog = await jira.addWorklog({
         issueKey,
         timeSpentSeconds,
         startedAt,
-        comment: omitIfBlank(description),
+        comment: omitIfBlank(description?.text),
       });
 
       await saveState({

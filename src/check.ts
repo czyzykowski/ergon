@@ -72,6 +72,10 @@ export function waiveExisting(
   return { findings: kept, notes };
 }
 
+export function formatFinding(label: string, finding: Finding): string {
+  return `${label}:${finding.line}:${finding.col}: ${finding.rule}: ${finding.message}`;
+}
+
 function parse(source: string): Parsed {
   return { source, tree: parseMarkdown(source) };
 }

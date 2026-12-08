@@ -1,5 +1,6 @@
 import { Command, ValidationError } from "cliffy/command/mod.ts";
 import { registerAttachmentsCommand } from "./commands/attachments/mod.ts";
+import { registerCheckCommand } from "./commands/check/mod.ts";
 import { registerClientSowsCommand } from "./commands/client_sows/mod.ts";
 import { registerCommentCommand } from "./commands/comment/mod.ts";
 import { registerCommentsCommand } from "./commands/comments/mod.ts";
@@ -62,6 +63,7 @@ export function buildCommand(): Command {
   registerSprintsCommand(program);
   registerCommentCommand(program);
   registerCommentsCommand(program);
+  registerCheckCommand(program);
   registerAttachmentsCommand(program);
   registerSearchCommand(program);
   registerOpenCommand(program);
@@ -90,7 +92,7 @@ export async function main(): Promise<void> {
 
   if (failure instanceof Error) {
     console.error(failure.message);
-    Deno.exit(1);
+    Deno.exit(Deno.exitCode || 1);
   }
 
   if (failure !== undefined) throw failure;
