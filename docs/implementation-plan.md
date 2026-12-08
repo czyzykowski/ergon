@@ -6,7 +6,7 @@
 - Target runtime environment: NixOS (development on macOS).
 - Core goals: ticket creation, timer control, time logging, ticket
   listing/search.
-- Secondary goals: interactive TUI, tmux integration, Telegram bot hooks.
+- Secondary goals: interactive TUI, Telegram bot hooks.
 - Future goals: local YAML enrichment, AI review/plan, MCP overlay.
 
 ## 2. Key Use Cases (CLI)
@@ -34,26 +34,24 @@
 ```
 ergon/
 ├── deno.json
-├── src/
-│   ├── main.ts
-│   ├── commands/
-│   │   ├── new.ts
-│   │   ├── start.ts
-│   │   ├── stop.ts
-│   │   ├── status.ts
-│   │   ├── log.ts
-│   │   ├── ls.ts
-│   │   ├── search.ts
-│   │   └── menu.ts
-│   ├── api/
-│   │   ├── jira.ts
-│   │   └── clockwork.ts
-│   ├── config.ts
-│   ├── state.ts
-│   ├── yaml.ts
-│   └── types.ts
-└── scripts/
-    └── ergon-status-tmux
+└── src/
+    ├── main.ts
+    ├── commands/
+    │   ├── new.ts
+    │   ├── start.ts
+    │   ├── stop.ts
+    │   ├── status.ts
+    │   ├── log.ts
+    │   ├── ls.ts
+    │   ├── search.ts
+    │   └── menu.ts
+    ├── api/
+    │   ├── jira.ts
+    │   └── clockwork.ts
+    ├── config.ts
+    ├── state.ts
+    ├── yaml.ts
+    └── types.ts
 ```
 
 ## 5. Configuration
@@ -108,25 +106,19 @@ ergon/
 - `search`: Jira JQL search for text.
 - `menu`: optional TUI using Cliffy prompts (avoid external gum dependency).
 
-## 7. Tmux Integration
-
-- Provide a script `ergon-status-tmux` using `ergon status --json`.
-- Keep script aligned with tmux sample and JSON fields.
-
-## 8. Local YAML Enrichment (Future)
+## 7. Local YAML Enrichment (Future)
 
 - Read Jira YAML in `paths.jira_yaml`.
 - Preserve `local:` block on sync and expose review/plan commands later.
 
-## 9. Testing & Validation
+## 8. Testing & Validation
 
 - Add smoke tests for config loading and API error handling.
 - Manual CLI workflows: new/start/stop/status/log/ls/search.
-- Validate tmux status script output.
 
-## 10. Delivery Checklist
+## 9. Delivery Checklist
 
 - `ergon` binary install command:
   - `deno install --allow-net --allow-read --allow-env --allow-write --name ergon src/main.ts`
-- Example usage in docs and tmux script uses `ergon`.
+- Example usage in docs uses `ergon`.
 - Ensure config path references `~/.config/ergon`.
