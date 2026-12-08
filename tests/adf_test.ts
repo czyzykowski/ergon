@@ -444,6 +444,67 @@ Deno.test("renderAdf escapes text that would read back as markdown", () => {
   }
 });
 
+Deno.test("renderAdf leaves a tilde bare where it cannot strike anything through", () => {
+  for (const text of ["~5 min", "~approx", "a ~ b", "a ~ b ~ c", "a ~~~ b"]) {
+    const doc = block(paragraph(text));
+
+    assertEquals(renderAdf(doc).text, text);
+    assertEquals(toAdf(renderAdf(doc).text).content, doc.content, text);
+  }
+});
+
+Deno.test("renderAdf escapes tildes that would pair into strikethrough", () => {
+  for (
+    const [text, rendered] of [
+      ["~a~", "\\~a\\~"],
+      ["~~a~~", "\\~\\~a\\~\\~"],
+      ["~5 and 6~", "\\~5 and 6\\~"],
+    ] as const
+  ) {
+    const doc = block(paragraph(text));
+
+    assertEquals(renderAdf(doc).text, rendered);
+    assertEquals(toAdf(rendered).content, doc.content, text);
+  }
+});
+
+Deno.test("renderAdf escapes a tilde a neighbouring run could pair with", () => {
+  const doc = block({
+    type: "paragraph",
+    content: [
+      { type: "text", text: "~5 min " },
+      { type: "text", text: "and", marks: [{ type: "strong" }] },
+      { type: "text", text: " a~" },
+    ],
+  });
+
+  assertEquals(renderAdf(doc).text, "\\~5 min **and** a\\~");
+  assertEquals(toAdf(renderAdf(doc).text).content, doc.content);
+});
+
+Deno.test("renderAdf escapes every tilde beside struck text", () => {
+  const doc = block({
+    type: "paragraph",
+    content: [
+      { type: "text", text: "~5 " },
+      { type: "text", text: "gone", marks: [{ type: "strike" }] },
+    ],
+  });
+
+  assertEquals(renderAdf(doc).text, "\\~5 ~~gone~~");
+  assertEquals(toAdf(renderAdf(doc).text).content, doc.content);
+});
+
+Deno.test("renderAdf escapes a run of tildes that would open a fence", () => {
+  for (const text of ["~~~", "~~~ ts", "~~~~"]) {
+    const doc = block(paragraph(text));
+    const escaped = renderAdf(doc).text;
+
+    assertEquals(escaped.startsWith("\\~\\~\\~"), true, escaped);
+    assertEquals(toAdf(escaped).content, doc.content, text);
+  }
+});
+
 Deno.test("renderAdf leaves an intraword underscore alone", () => {
   assertEquals(
     renderAdf(block(paragraph("snake_case_name"))).text,
@@ -955,6 +1016,15 @@ const PHRASES = [
   "100% done",
   "x (y)",
   "café ünïcode",
+  "~5 min",
+  "~approx",
+  "a ~ b",
+  "~a~",
+  "a~",
+  "x~~y",
+  "~~~",
+  "~~~ fence",
+  "a ~~~ b",
 ];
 
 interface Generator {
@@ -980,6 +1050,7 @@ const MARK_SETS = [
   [],
   [{ type: "strong" }],
   [{ type: "em" }],
+  [{ type: "strike" }],
   [{ type: "code" }],
   [{ type: "strong" }, { type: "em" }],
   [{ type: "link", attrs: { href: "https://example.test/a" } }],

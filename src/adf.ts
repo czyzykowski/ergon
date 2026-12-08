@@ -707,17 +707,24 @@ function renderContainer(node: AdfNode, degraded: Set<string>): string {
  * `**on****e**`, which is not how anyone writes it and not what parses back.
  */
 function renderInline(nodes: AdfNode[], degraded: Set<string>): string {
-  return coalesce(nodes)
-    .map((node) => renderInlineNode(node, degraded))
+  const runs = coalesce(nodes);
+  const tildes = tildesCouldStrike(runs);
+
+  return runs
+    .map((node) => renderInlineNode(node, degraded, tildes))
     .join("");
 }
 
-function renderInlineNode(node: AdfNode, degraded: Set<string>): string {
+function renderInlineNode(
+  node: AdfNode,
+  degraded: Set<string>,
+  tildes: boolean,
+): string {
   const type = typeString(node);
 
   switch (type) {
     case "text":
-      return renderText(node, degraded);
+      return renderText(node, degraded, tildes);
 
     // A bare newline is a soft break, which CommonMark folds back into a space.
     case "hardBreak":
@@ -752,7 +759,11 @@ function textOf(node: AdfNode): string {
   return typeof node.text === "string" ? node.text : "";
 }
 
-function renderText(node: AdfNode, degraded: Set<string>): string {
+function renderText(
+  node: AdfNode,
+  degraded: Set<string>,
+  tildes: boolean,
+): string {
   const raw = textOf(node);
 
   if (raw.length === 0) return "";
@@ -762,7 +773,9 @@ function renderText(node: AdfNode, degraded: Set<string>): string {
     .map((mark) => mark.type)
     .filter((type): type is string => typeof type === "string");
 
-  let result = names.includes("code") ? codeSpan(raw) : escapeInline(raw);
+  let result = names.includes("code")
+    ? codeSpan(raw)
+    : escapeInline(raw, tildes);
 
   for (const [name, wrapper] of MARK_WRAPPERS) {
     if (names.includes(name)) result = `${wrapper}${result}${wrapper}`;
@@ -821,14 +834,14 @@ function indent(text: string, first: string, rest: string): string {
  * before ASCII punctuation always renders as that punctuation — whereas
  * escaping too little changes what the text says when it is read back.
  */
-function escapeInline(text: string): string {
+function escapeInline(text: string, tildes: boolean): string {
   let out = "";
 
   for (let index = 0; index < text.length; index += 1) {
     const char = text.charAt(index);
     const next = text.charAt(index + 1);
 
-    if ("\\`*[]~".includes(char)) {
+    if ("\\`*[]".includes(char) || (tildes && char === "~")) {
       out += `\\${char}`;
     } else if (char === "_" && !(isWord(text[index - 1]) && isWord(next))) {
       // Intraword underscores open nothing in CommonMark, so `snake_case`
@@ -850,8 +863,83 @@ function isWord(char: string | undefined): boolean {
   return char !== undefined && /[0-9A-Za-z]/.test(char);
 }
 
+type Side = "space" | "punctuation" | "word" | "unknown";
+
+interface TildeRun {
+  size: number;
+  opens: boolean;
+  closes: boolean;
+}
+
+function tildesCouldStrike(runs: AdfNode[]): boolean {
+  const prose = runs.map((node) =>
+    typeString(node) === "text" && !markNames(node).includes("code")
+  );
+
+  if (
+    runs.some((node, index) =>
+      prose[index] && markNames(node).includes("strike")
+    )
+  ) return true;
+
+  const delimiters = runs.flatMap((node, index) =>
+    prose[index] ? tildeRuns(node, runs[index - 1], runs[index + 1]) : []
+  );
+
+  return delimiters.some((opener, index) =>
+    opener.opens &&
+    delimiters.slice(index + 1).some((closer) =>
+      closer.closes && closer.size === opener.size
+    )
+  );
+}
+
+function tildeRuns(
+  node: AdfNode,
+  previous: AdfNode | undefined,
+  next: AdfNode | undefined,
+): TildeRun[] {
+  const text = textOf(node);
+  const edge = (neighbour: AdfNode | undefined): Side =>
+    marksOf(node).length === 0 &&
+      (neighbour === undefined || typeString(neighbour) === "hardBreak")
+      ? "space"
+      : "unknown";
+
+  return [...text.matchAll(/~+/g)]
+    .filter(([run]) => run.length <= 2)
+    .map(({ 0: run, index }) => {
+      const end = index + run.length;
+      const before = index === 0
+        ? edge(previous)
+        : sideOf(text.charAt(index - 1));
+      const after = end === text.length ? edge(next) : sideOf(text.charAt(end));
+
+      return {
+        size: run.length,
+        opens: after === "word" || after === "unknown" ||
+          (after === "punctuation" && before !== "word"),
+        closes: before === "word" || before === "unknown" ||
+          (before === "punctuation" && after !== "word"),
+      };
+    });
+}
+
+function sideOf(char: string): Side {
+  if (/\s/.test(char)) return "space";
+  return /\p{P}|\p{S}/u.test(char) ? "punctuation" : "word";
+}
+
+function markNames(node: AdfNode): string[] {
+  return marksOf(node).map(typeString);
+}
+
 /** Escape a line that would otherwise open a block rather than continue one. */
 function escapeBlockStart(line: string): string {
+  if (/^ {0,3}~{3}/.test(line)) {
+    return line.replace(/~+/, (fence) => fence.replaceAll("~", "\\~"));
+  }
+
   const ordered = line.match(/^( {0,3})(\d{1,9})([.)])(?=[ \t]|$)/);
 
   if (ordered) {
