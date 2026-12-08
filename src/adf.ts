@@ -1049,8 +1049,6 @@ function isWord(char: string | undefined): boolean {
   return char !== undefined && /[0-9A-Za-z]/.test(char);
 }
 
-type Side = "space" | "punctuation" | "word" | "unknown";
-
 interface TildeRun {
   size: number;
   opens: boolean;
@@ -1058,19 +1056,11 @@ interface TildeRun {
 }
 
 function tildesCouldStrike(runs: AdfNode[]): boolean {
-  const prose = runs.map((node) =>
-    typeString(node) === "text" && !markNames(node).includes("code")
-  );
+  const prose = runs.filter((node) => !markNames(node).includes("code"));
 
-  if (
-    runs.some((node, index) =>
-      prose[index] && markNames(node).includes("strike")
-    )
-  ) return true;
+  if (prose.some((node) => markNames(node).includes("strike"))) return true;
 
-  const delimiters = runs.flatMap((node, index) =>
-    prose[index] ? tildeRuns(node, runs[index - 1], runs[index + 1]) : []
-  );
+  const delimiters = prose.flatMap(tildeRuns);
 
   return delimiters.some((opener, index) =>
     opener.opens &&
@@ -1080,40 +1070,31 @@ function tildesCouldStrike(runs: AdfNode[]): boolean {
   );
 }
 
-function tildeRuns(
-  node: AdfNode,
-  previous: AdfNode | undefined,
-  next: AdfNode | undefined,
-): TildeRun[] {
+function tildeRuns(node: AdfNode): TildeRun[] {
   const text = textOf(node);
-  const edge = (neighbour: AdfNode | undefined): Side =>
-    marksOf(node).length === 0 &&
-      (neighbour === undefined || typeString(neighbour) === "hardBreak")
-      ? "space"
-      : "unknown";
 
   return [...text.matchAll(/~+/g)]
     .filter(([run]) => run.length <= 2)
     .map(({ 0: run, index }) => {
-      const end = index + run.length;
-      const before = index === 0
-        ? edge(previous)
-        : sideOf(text.charAt(index - 1));
-      const after = end === text.length ? edge(next) : sideOf(text.charAt(end));
+      const before = text.charAt(index - 1);
+      const after = text.charAt(index + run.length);
 
       return {
         size: run.length,
-        opens: after === "word" || after === "unknown" ||
-          (after === "punctuation" && before !== "word"),
-        closes: before === "word" || before === "unknown" ||
-          (before === "punctuation" && after !== "word"),
+        opens: after === "" || isWordCharacter(after) ||
+          (isPunctuation(after) && !isWordCharacter(before)),
+        closes: before === "" || isWordCharacter(before) ||
+          (isPunctuation(before) && !isWordCharacter(after)),
       };
     });
 }
 
-function sideOf(char: string): Side {
-  if (/\s/.test(char)) return "space";
-  return /\p{P}|\p{S}/u.test(char) ? "punctuation" : "word";
+function isWordCharacter(char: string): boolean {
+  return char !== "" && !/[\s\p{P}\p{S}]/u.test(char);
+}
+
+function isPunctuation(char: string): boolean {
+  return /[\p{P}\p{S}]/u.test(char);
 }
 
 function markNames(node: AdfNode): string[] {

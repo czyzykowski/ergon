@@ -1436,3 +1436,35 @@ Deno.test("canReplace still refuses a key link it would lose", () => {
     ["underlined text"],
   );
 });
+
+Deno.test("renderAdf judges each tilde by micromark's own rule for opening and closing", () => {
+  for (
+    const [content, rendered] of [
+      [[text("a ~.~ b")], "a \\~.\\~ b"],
+      [[text("~. x.~")], "\\~. x.\\~"],
+      [[text("a~.~b")], "a~.~b"],
+      [[text("~a .~b")], "~a .~b"],
+      [[text("~a +~b")], "~a +~b"],
+      [[text("~a~~")], "~a~~"],
+      [[text("a~ b ~c")], "a~ b ~c"],
+      [[text("a~ b~")], "a~ b~"],
+      [[text("a ~ b~")], "a ~ b~"],
+      [[text("x ~~~a~~~ y")], "x ~~~a~~~ y"],
+      [[text("~5 min "), text("~x~", [{ type: "code" }])], "~5 min `~x~`"],
+      [
+        [text("a ~"), text("b", [{ type: "strong" }]), text(" c~")],
+        "a \\~**b** c\\~",
+      ],
+      [
+        [text("~a "), text("b", [{ type: "strong" }]), text("~ c")],
+        "\\~a **b**\\~ c",
+      ],
+      [[text("a~"), text("b", [{ type: "strike" }])], "a\\~~~b~~"],
+    ] as const
+  ) {
+    const doc = prose(...content);
+
+    assertEquals(renderAdf(doc).text, rendered);
+    assertEquals(toAdf(rendered).content, doc.content, rendered);
+  }
+});
