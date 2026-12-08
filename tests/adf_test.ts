@@ -1,5 +1,11 @@
 import { assertEquals, assertThrows } from "testing/asserts.ts";
-import { canReplace, namedProjects, renderAdf, toAdf } from "../src/adf.ts";
+import {
+  canReplace,
+  convert,
+  namedProjects,
+  renderAdf,
+  toAdf,
+} from "../src/adf.ts";
 import { itemAt } from "./only.ts";
 
 const BULLETED = {
@@ -1467,4 +1473,23 @@ Deno.test("renderAdf judges each tilde by micromark's own rule for opening and c
     assertEquals(renderAdf(doc).text, rendered);
     assertEquals(toAdf(rendered).content, doc.content, rendered);
   }
+});
+
+Deno.test("convert refuses an mdast node it has never seen, naming its type", () => {
+  const at = { line: 1, column: 1, offset: 0 };
+  const mystery = { type: "mystery", position: { start: at, end: at } };
+  const { refusals } = convert({
+    type: "root",
+    children: [mystery],
+    position: { start: at, end: at },
+  });
+
+  assertEquals(
+    refusals.map(({ error, node }) => [error.message, node]),
+    [[
+      "ergon cannot write a `mystery` node. ADF has nothing to write it as. " +
+      "Rewrite the markdown without it.",
+      mystery,
+    ]],
+  );
 });

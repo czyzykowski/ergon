@@ -225,7 +225,7 @@ export function convert(tree: MdNode): Conversion {
   const doc = identify({
     type: "doc",
     version: 1,
-    content: blocksFrom(tree.children ?? [], "doc", refusals),
+    content: blocksFrom(tree.children as MdNode[], "doc", refusals),
   }, () => `ergon-task-${tasks += 1}`) as Record<string, unknown>;
 
   return { doc, refusals };
@@ -338,10 +338,8 @@ function blocksFrom(
 ): AdfNode[] {
   const container = CONTAINERS[parent];
 
-  return nodes.flatMap((node) => {
+  return nodes.map((node) => {
     const block = blockFrom(node, refusals);
-
-    if (block === undefined) return [];
 
     if (!container.allows.has(typeString(block))) {
       refusals.push({
@@ -354,29 +352,31 @@ function blocksFrom(
       });
     }
 
-    return [block];
+    return block;
   });
 }
 
-function blockFrom(node: MdNode, refusals: Refusal[]): AdfNode | undefined {
+const REFUSED_BLOCK: AdfNode = { type: "paragraph" };
+
+function blockFrom(node: MdNode, refusals: Refusal[]): AdfNode {
   switch (node.type) {
     case "paragraph":
       return {
         type: "paragraph",
-        content: inlineFrom(node.children ?? [], refusals),
+        content: inlineFrom(node.children as MdNode[], refusals),
       };
 
     case "heading":
       return {
         type: "heading",
         attrs: { level: Math.min(Math.max(node.depth ?? 1, 1), 6) },
-        content: inlineFrom(node.children ?? [], refusals),
+        content: inlineFrom(node.children as MdNode[], refusals),
       };
 
     case "blockquote":
       return {
         type: "blockquote",
-        content: blocksFrom(node.children ?? [], "blockquote", refusals),
+        content: blocksFrom(node.children as MdNode[], "blockquote", refusals),
       };
 
     case "thematicBreak":
@@ -397,7 +397,7 @@ function blockFrom(node: MdNode, refusals: Refusal[]): AdfNode | undefined {
 
     default:
       refuse(node, refusals);
-      return undefined;
+      return REFUSED_BLOCK;
   }
 }
 
@@ -428,7 +428,7 @@ function tableFrom(node: MdNode, refusals: Refusal[]): AdfNode {
         type: index === 0 ? "tableHeader" : "tableCell",
         content: [{
           type: "paragraph",
-          content: inlineFrom(cell.children ?? [], refusals),
+          content: inlineFrom(cell.children as MdNode[], refusals),
         }],
       })),
     })),
@@ -458,7 +458,7 @@ function listFrom(node: MdNode, refusals: Refusal[]): AdfNode {
     ...(node.ordered ? { attrs: { order: node.start ?? 1 } } : {}),
     content: items.map((item) => ({
       type: "listItem",
-      content: blocksFrom(item.children ?? [], "listItem", refusals),
+      content: blocksFrom(item.children as MdNode[], "listItem", refusals),
     })),
   };
 }
@@ -487,10 +487,10 @@ function taskContentFrom(item: MdNode, refusals: Refusal[]): AdfNode[] {
         "A Jira task holds one line of text.",
       ),
     });
-    return [];
+    return blocksFrom(blocks, "doc", refusals);
   }
 
-  return inlineFrom(line.children ?? [], refusals);
+  return inlineFrom(line.children as MdNode[], refusals);
 }
 
 function inlineFrom(
@@ -508,7 +508,9 @@ function inlineNodeFrom(
 ): AdfNode[] {
   switch (node.type) {
     case "text":
-      return textNodes(node.value ?? "", marks);
+      return [
+        textNode((node.value as string).replace(/\r\n?|\n/g, " "), marks),
+      ];
 
     case "break":
       return [{ type: "hardBreak" }];
@@ -520,32 +522,32 @@ function inlineNodeFrom(
         : [];
 
     case "strong":
-      return inlineFrom(node.children ?? [], refusals, [
+      return inlineFrom(node.children as MdNode[], refusals, [
         ...marks,
         { type: "strong" },
       ]);
 
     case "emphasis":
-      return inlineFrom(node.children ?? [], refusals, [
+      return inlineFrom(node.children as MdNode[], refusals, [
         ...marks,
         { type: "em" },
       ]);
 
     case "delete":
-      return inlineFrom(node.children ?? [], refusals, [
+      return inlineFrom(node.children as MdNode[], refusals, [
         ...marks,
         { type: "strike" },
       ]);
 
     case "link":
-      return inlineFrom(node.children ?? [], refusals, [
+      return inlineFrom(node.children as MdNode[], refusals, [
         ...marks,
         { type: "link", attrs: { href: node.url ?? "" } },
       ]);
 
     default:
       refuse(node, refusals);
-      return [];
+      return inlineFrom(node.children ?? [], refusals, marks);
   }
 }
 
@@ -577,12 +579,6 @@ function refuseMarksAroundCode(
       ),
     });
   }
-}
-
-function textNodes(value: string, marks: AdfNode[]): AdfNode[] {
-  return value.length > 0
-    ? [textNode(value.replace(/\r\n?|\n/g, " "), marks)]
-    : [];
 }
 
 function textNode(text: string, marks: AdfNode[]): AdfNode {

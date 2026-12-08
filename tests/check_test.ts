@@ -368,3 +368,15 @@ Deno.test("a Replacement never waives a construct that is not Expressible", () =
     ["unexpressible"],
   );
 });
+
+Deno.test("a construct inside one that is not Expressible is reported too", () => {
+  assertEquals(where("- [ ] one\n\n  **`x`**\n"), [
+    "1:1 unexpressible a block inside a task",
+    "3:5 unexpressible inline code inside bold",
+  ]);
+  assertEquals(where("[**`x`**][r]\n\n[r]: https://a.example\n"), [
+    "1:1 unexpressible a link reference",
+    "1:4 unexpressible inline code inside bold",
+    "3:1 unexpressible a link definition",
+  ]);
+});
