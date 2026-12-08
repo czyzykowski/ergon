@@ -1,4 +1,5 @@
 import { assertEquals, assertRejects } from "testing/asserts.ts";
+import { toAdf } from "../src/adf.ts";
 import type { JiraSprint } from "../src/api/jira.ts";
 import { fileNewIssue, type NewIssueDraft } from "../src/commands/new/issue.ts";
 import type { NewIssueJira } from "../src/commands/new/jira.ts";
@@ -895,16 +896,14 @@ Deno.test("--assignee me asks Jira who me is; none sends null", async () => {
   assertEquals(none.calls.includes("getMyAccountId"), false);
 });
 
-Deno.test("a blank Description is left out of the create", async () => {
-  const blank = await run({
-    draft: { project: "PCK", parent: "PCK-5", description: "  \n" },
-  });
+Deno.test("the Description reaches the create as the document it was read into", async () => {
+  const none = await run({ draft: { project: "PCK", parent: "PCK-5" } });
   const given = await run({
-    draft: { project: "PCK", parent: "PCK-5", description: "Body" },
+    draft: { project: "PCK", parent: "PCK-5", description: toAdf("Body") },
   });
 
-  assertEquals(only(blank.created).description, undefined);
-  assertEquals(only(given.created).description, "Body");
+  assertEquals(only(none.created).description, undefined);
+  assertEquals(only(given.created).description, toAdf("Body"));
 });
 
 // The next state

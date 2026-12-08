@@ -7,25 +7,27 @@ import {
   worklogPath,
 } from "../src/api/jira.ts";
 
-Deno.test("worklogBody sends the comment as an ADF document", () => {
+Deno.test("worklogBody sends the comment as the ADF document it is given", () => {
+  const comment = {
+    type: "doc",
+    version: 1,
+    content: [{
+      type: "paragraph",
+      content: [{ type: "text", text: "Pickaxe Daily Standup" }],
+    }],
+  };
+
   assertEquals(
     worklogBody({
       issueKey: "PGR-642",
       timeSpentSeconds: 1800,
       startedAt: "2026-09-16T15:00:00.000+0200",
-      comment: "Pickaxe Daily Standup",
+      comment,
     }),
     {
       timeSpentSeconds: 1800,
       started: "2026-09-16T15:00:00.000+0200",
-      comment: {
-        type: "doc",
-        version: 1,
-        content: [{
-          type: "paragraph",
-          content: [{ type: "text", text: "Pickaxe Daily Standup" }],
-        }],
-      },
+      comment,
     },
   );
 });

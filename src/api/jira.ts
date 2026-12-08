@@ -1,4 +1,4 @@
-import { renderAdf, toAdf } from "../adf.ts";
+import { renderAdf } from "../adf.ts";
 import type { BoardConfiguration } from "../board_order.ts";
 import { type JiraIssueLink, renderLinks } from "../links.ts";
 import type {
@@ -229,7 +229,7 @@ export class JiraClient {
     projectKey: string;
     summary: string;
     issueType: string;
-    description?: string;
+    description?: Record<string, unknown>;
     parentKey?: string;
     labels?: string[];
     /** null makes the issue unassigned; leaving it out takes Jira's default. */
@@ -243,7 +243,7 @@ export class JiraClient {
     };
 
     if (input.description) {
-      fields.description = toAdf(input.description);
+      fields.description = input.description;
     }
 
     if (input.assignee !== undefined) {
@@ -991,7 +991,7 @@ export interface WorklogInput {
   issueKey: string;
   timeSpentSeconds: number;
   startedAt?: string;
-  comment?: string;
+  comment?: Record<string, unknown>;
 }
 
 /**
@@ -1032,7 +1032,7 @@ export function worklogBody(input: WorklogInput): Record<string, unknown> {
     body.started = input.startedAt;
   }
   if (input.comment) {
-    body.comment = toAdf(input.comment);
+    body.comment = input.comment;
   }
   return body;
 }

@@ -1,11 +1,12 @@
 import type { Command } from "cliffy/command/mod.ts";
+import { toAdf } from "../../adf.ts";
 import { JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { parseAssignee } from "../../flags.ts";
 import { isInteractive } from "../../interactive.ts";
 import { loadState, saveState } from "../../state.ts";
-import { readRichText } from "../../text_source.ts";
+import { omitIfBlank, readRichText } from "../../text_source.ts";
 import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
 import { fileNewIssue } from "./issue.ts";
 import { cliffyPrompter, nonInteractivePrompter } from "./prompter.ts";
@@ -78,7 +79,7 @@ export function registerNewCommand(program: Command): void {
       // Settled and read before the first prompt and the first Jira call: a
       // typo'd path, an empty file or a construct ergon cannot write costs an
       // error rather than six answered prompts and two round-trips.
-      const description = await readRichText({
+      const draft = await readRichText({
         inline: options.description,
         file: options.descriptionFile,
         flag: "--description",
@@ -87,6 +88,9 @@ export function registerNewCommand(program: Command): void {
         interactive,
         allow: new Set(options.allow),
       });
+
+      const text = omitIfBlank(draft?.text);
+      const description = text === undefined ? undefined : toAdf(text);
 
       // Refused here for the same reason as a bad Description source.
       const assignee = options.assignee === undefined
@@ -99,7 +103,7 @@ export function registerNewCommand(program: Command): void {
         parent: options.parent,
         type: options.type,
         summary: summaryArg ?? options.summary,
-        description: description?.text,
+        description,
         clientSow: options.clientSow,
         labels: options.labels,
         sprint: options.sprint,

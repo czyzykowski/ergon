@@ -1,4 +1,5 @@
 import type { Command } from "cliffy/command/mod.ts";
+import { toAdf } from "../../adf.ts";
 import { formatJiraDate, JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
@@ -35,18 +36,19 @@ export function registerLogCommand(program: Command): void {
 
       // `log` never prompts, so stdin is never contended here and needs no
       // path flag either: `--description - < note.md` already reads a file.
-      const description = await readRichText({
+      const draft = await readRichText({
         inline: options.description,
         flag: "--description",
         subject: "worklog description",
         allow: new Set(options.allow),
       });
+      const text = omitIfBlank(draft?.text);
 
       const worklog = await jira.addWorklog({
         issueKey,
         timeSpentSeconds,
         startedAt,
-        comment: omitIfBlank(description?.text),
+        comment: text === undefined ? undefined : toAdf(text),
       });
 
       await saveState({
