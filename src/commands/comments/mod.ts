@@ -1,5 +1,6 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
+import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
 import { loadState } from "../../state.ts";
 import { timestamp } from "../../timestamp.ts";
@@ -23,7 +24,11 @@ export function registerCommentsCommand(program: Command): void {
         throw new Error("Provide an issue key or run from a previous issue.");
       }
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const comments = await jira.listComments(key);
 
       if (options.json) {

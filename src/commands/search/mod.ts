@@ -1,5 +1,6 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
+import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig, requireDeclaredProject } from "../../config.ts";
 
 interface SearchOptions {
@@ -26,7 +27,11 @@ export function registerSearchCommand(program: Command): void {
         requireDeclaredProject(config.defaults?.projects, options.project);
       }
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const jql = buildJql(query, options.project, options.status);
       const issues = await jira.search(jql, options.limit);
 

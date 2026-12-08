@@ -1,8 +1,14 @@
-import { assert, assertEquals } from "testing/asserts.ts";
+import { assert, assertEquals, assertStringIncludes } from "testing/asserts.ts";
 import { join } from "path/mod.ts";
 import { listIntervals, resolveLedgerPath } from "../src/ledger.ts";
+import { projectKeys } from "../src/project_keys.ts";
 import { saveState } from "../src/state.ts";
-import { type Run, spawnErgon, withTestHome } from "./run_ergon.ts";
+import {
+  type Run,
+  spawnErgon,
+  UNREACHABLE_JIRA,
+  withTestHome,
+} from "./run_ergon.ts";
 
 /**
  * ergon as a script would see it: output captured, not a terminal, and
@@ -645,5 +651,58 @@ Deno.test("a Replacement waits for the current content before judging a Suspect 
           `way to name. Rewrite the markdown without it.\n${REFUSED}\n`,
       },
     );
+  });
+});
+
+async function cacheProjects(home: string, keys: string[]): Promise<void> {
+  await projectKeys({
+    baseUrl: UNREACHABLE_JIRA,
+    listProjectKeys: () => Promise.resolve(keys),
+  }, home).save(new Set(keys));
+}
+
+Deno.test("check finds a key's project in the cache without asking Jira", async () => {
+  await withTestHome(async (env) => {
+    await cacheProjects(env.HOME ?? "", ["PCK"]);
+
+    await withDraft("Blocks PCK-1.\n", async (path) => {
+      assertEquals(await runErgonWith(env, "check", path), {
+        code: 0,
+        stdout: "",
+        stderr: "",
+      });
+    });
+  });
+});
+
+Deno.test("check exits 2 when a project it must look up cannot be fetched", async () => {
+  await withTestHome(async (env) => {
+    await cacheProjects(env.HOME ?? "", ["PCK"]);
+
+    await withDraft("Blocks QA-1.\n", async (path) => {
+      const run = await runErgonWith(env, "check", path);
+
+      assertEquals(run.code, 2);
+      assertEquals(run.stdout, "");
+      assertStringIncludes(
+        run.stderr,
+        `${UNREACHABLE_JIRA}/rest/api/3/project`,
+      );
+    });
+  });
+});
+
+Deno.test("a write fails when a project it must look up cannot be fetched", async () => {
+  await withTestHome(async (env) => {
+    const run = await runErgonWith(
+      env,
+      "comment",
+      "PCK-1",
+      "--body",
+      "Blocks PCK-2.",
+    );
+
+    assertEquals(run.code, 1);
+    assertStringIncludes(run.stderr, `${UNREACHABLE_JIRA}/rest/api/3/project`);
   });
 });

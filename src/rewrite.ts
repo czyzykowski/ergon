@@ -9,7 +9,7 @@
  * only the noun and the flag change.
  */
 
-import { canReplace } from "./adf.ts";
+import { canReplace, type ProjectLinks } from "./adf.ts";
 
 export interface RewriteGuard {
   /** Names what is being rewritten: `PCK-12's description`. */
@@ -21,6 +21,7 @@ export interface RewriteGuard {
   force: boolean;
   /** The flag carrying a replacement, named in the way out. */
   flag: string;
+  links: ProjectLinks;
 }
 
 /**
@@ -31,7 +32,7 @@ export interface RewriteGuard {
  * able to see what was already lost.
  */
 export function assertRewritable(guard: RewriteGuard): void {
-  const { ok, differences } = canReplace(guard.doc);
+  const { ok, differences } = canReplace(guard.doc, guard.links);
 
   if (ok) return;
 

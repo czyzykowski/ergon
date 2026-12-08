@@ -1,11 +1,12 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { renderAdf, toAdf } from "../../adf.ts";
+import { renderAdf } from "../../adf.ts";
 import { JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { editInBuffer } from "../../editor.ts";
 import { isInteractive } from "../../interactive.ts";
 import { assertRewritable } from "../../rewrite.ts";
+import { readProjectKeys, toLinkedAdf } from "../../project_keys.ts";
 import { loadState } from "../../state.ts";
 import {
   assertReplaceable,
@@ -81,7 +82,11 @@ export function registerCommentCommand(program: Command): void {
         replacement: options.id !== undefined,
       });
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const comment = options.id === undefined
         ? await addComment(jira, key, body, allow)
         : await editComment(jira, key, options.id, {
@@ -125,7 +130,7 @@ async function addComment(
 
   assertWritable(body, allow);
 
-  return await jira.addComment(key, toAdf(body.text));
+  return await jira.addComment(key, await toLinkedAdf(body.text, jira));
 }
 
 /**
@@ -153,9 +158,10 @@ async function editComment(
     supplied: supplied.body !== undefined,
     force: supplied.force,
     flag: "--body",
+    links: jira.links,
   });
 
-  const currentBody = renderAdf(current.body).text;
+  const currentBody = renderAdf(current.body, jira.links).text;
   const body = await resolveBody(supplied.body, {
     subject: `${key}-comment-${id}`,
     current: currentBody,
@@ -173,7 +179,7 @@ async function editComment(
   return await jira.updateComment({
     issueKey: key,
     commentId: id,
-    body: toAdf(body.text),
+    body: await toLinkedAdf(body.text, jira),
     visibility: current.visibility,
   });
 }

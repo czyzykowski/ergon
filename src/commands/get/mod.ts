@@ -1,5 +1,6 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
+import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
 import { localDay } from "../../dates.ts";
 import type { JiraIssue } from "../../types.ts";
@@ -15,7 +16,11 @@ export function registerGetCommand(program: Command): void {
     .option("--json", "Output raw JSON")
     .action(async (options: GetOptions, issueKey: string) => {
       const config = await loadConfig();
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const issue = await jira.getIssue(issueKey);
 
       if (options.json) {

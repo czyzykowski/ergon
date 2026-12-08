@@ -61,6 +61,11 @@ export interface Conversion {
   refusals: Refusal[];
 }
 
+export interface ProjectLinks {
+  baseUrl: string;
+  projects: ReadonlySet<string>;
+}
+
 /** A field read out: the markdown, and what lost its shape getting there. */
 export interface RenderedMarkdown {
   text: string;
@@ -96,12 +101,114 @@ export class UnexpressibleError extends Error {
  * Expressible set rather than dropping it — ADR 0004's rule, applied to the
  * direction that destroys things.
  */
-export function toAdf(markdown: string): Record<string, unknown> {
+export function toAdf(
+  markdown: string,
+  links?: ProjectLinks,
+): Record<string, unknown> {
   const { doc, refusals: [first] } = convert(parseMarkdown(markdown));
 
   if (first) throw first.error;
 
-  return doc;
+  return links ? linkKeys(doc, links) : doc;
+}
+
+export function namedProjects(markdown: string): Set<string> {
+  return new Set(
+    linkableText(convert(parseMarkdown(markdown)).doc).flatMap((text) =>
+      [...text.matchAll(KEY_TOKEN)].map(([key]) => projectOf(key))
+    ),
+  );
+}
+
+const KEY_TOKEN =
+  /((?<![\p{L}\p{N}_-])[A-Z][A-Z0-9_]+-[0-9]+(?![\p{L}\p{N}_]))/gu;
+
+function projectOf(key: string): string {
+  return key.slice(0, key.lastIndexOf("-"));
+}
+
+function isLinkable(node: AdfNode): boolean {
+  return typeString(node) === "text" &&
+    !markNames(node).some((name) => name === "link" || name === "code");
+}
+
+function linkableText(node: AdfNode): string[] {
+  if (isLinkable(node)) return [textOf(node)];
+  return childrenOf(node)
+    .filter((child) => typeString(child) !== "codeBlock")
+    .flatMap(linkableText);
+}
+
+function linkKeys<T extends AdfNode>(node: T, links: ProjectLinks): T {
+  if (typeString(node) === "codeBlock" || !Array.isArray(node.content)) {
+    return node;
+  }
+
+  return {
+    ...node,
+    content: coalesce(childrenOf(node)).flatMap((child) =>
+      isLinkable(child) ? linkedText(child, links) : [linkKeys(child, links)]
+    ),
+  };
+}
+
+function linkedText(node: AdfNode, links: ProjectLinks): AdfNode[] {
+  return coalesce(
+    textOf(node).split(KEY_TOKEN).flatMap((piece, index) => {
+      if (piece === "") return [];
+
+      return index % 2 === 1 && links.projects.has(projectOf(piece))
+        ? [{
+          ...node,
+          text: piece,
+          marks: [...marksOf(node), {
+            type: "link",
+            attrs: { href: `${links.baseUrl}/browse/${piece}` },
+          }],
+        }]
+        : [{ ...node, text: piece }];
+    }),
+  );
+}
+
+function unlinkKeys(node: AdfNode, links: ProjectLinks): AdfNode {
+  const runs = coalesce(childrenOf(node));
+
+  return {
+    ...node,
+    content: runs.map((child, index) =>
+      readsBare(child, runs[index - 1], runs[index + 1], links)
+        ? withoutLink(child)
+        : unlinkKeys(child, links)
+    ),
+  };
+}
+
+function readsBare(
+  node: AdfNode,
+  previous: AdfNode | undefined,
+  next: AdfNode | undefined,
+  links: ProjectLinks,
+): boolean {
+  const text = textOf(node);
+  const names = markNames(node);
+  const href = stringAttr(
+    marksOf(node).find((mark) => typeString(mark) === "link") ?? {},
+    "href",
+  );
+
+  return text.match(KEY_TOKEN)?.[0] === text && !names.includes("code") &&
+    href === `${links.baseUrl}/browse/${text}` &&
+    links.projects.has(projectOf(text)) &&
+    !/[\p{L}\p{N}_-]$/u.test(textOf(previous ?? {})) &&
+    !/^[\p{L}\p{N}_]/u.test(textOf(next ?? {}));
+}
+
+function withoutLink(node: AdfNode): AdfNode {
+  return {
+    ...node,
+    marks: marksOf(node).filter((mark) => typeString(mark) !== "link"),
+  };
 }
 
 export function parseMarkdown(markdown: string): MdNode {
@@ -493,11 +600,17 @@ function textNode(text: string, marks: AdfNode[]): AdfNode {
  * The output is markdown a parser can read back, which is what makes `toAdf`
  * its inverse over the Expressible set.
  */
-export function renderAdf(doc: unknown): RenderedMarkdown {
+export function renderAdf(
+  doc: unknown,
+  links?: ProjectLinks,
+): RenderedMarkdown {
   if (!isNode(doc)) return { text: "", degraded: [] };
 
   const degraded = new Set<string>();
-  const text = renderBlocks(childrenOf(doc), degraded);
+  const text = renderBlocks(
+    childrenOf(links ? unlinkKeys(doc, links) : doc),
+    degraded,
+  );
 
   return { text, degraded: [...degraded].sort() };
 }
@@ -1087,13 +1200,16 @@ export interface ReplaceVerdict {
  * types cannot answer it: a table with merged cells holds only Expressible node
  * types, so a type check waves it through and `colspan` vanishes with no undo.
  */
-export function canReplace(doc: unknown): ReplaceVerdict {
+export function canReplace(
+  doc: unknown,
+  links?: ProjectLinks,
+): ReplaceVerdict {
   if (!isNode(doc)) return { ok: true, differences: [] };
 
   let produced: unknown;
 
   try {
-    produced = toAdf(renderAdf(doc).text);
+    produced = toAdf(renderAdf(doc, links).text, links);
   } catch (error) {
     return {
       ok: false,
@@ -1104,7 +1220,7 @@ export function canReplace(doc: unknown): ReplaceVerdict {
   }
 
   const found = new Set<string>();
-  compare(doc, produced as AdfNode, found);
+  compare(links ? linkKeys(doc, links) : doc, produced as AdfNode, found);
 
   return { ok: found.size === 0, differences: [...found].sort() };
 }

@@ -1,5 +1,5 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { renderAdf, toAdf } from "../../adf.ts";
+import { renderAdf } from "../../adf.ts";
 import { JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
@@ -12,6 +12,7 @@ import {
   resolveSprintId,
   type SprintTarget,
 } from "../../sprint.ts";
+import { readProjectKeys, toLinkedAdf } from "../../project_keys.ts";
 import { loadState } from "../../state.ts";
 import {
   assertReplaceable,
@@ -79,7 +80,11 @@ export function registerEditCommand(program: Command): void {
         replacement: true,
       });
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
 
       // Only what this invocation actually needs: a write that does not touch
       // the Description does not consult it.
@@ -100,12 +105,14 @@ export function registerEditCommand(program: Command): void {
           supplied: options.description !== undefined,
           force: options.force === true,
           flag: "--description",
+          links: jira.links,
         });
       }
 
       const fields: Record<string, unknown> = {};
       const changed: string[] = [];
-      const currentDescription = renderAdf(current.description).text;
+      const currentDescription = renderAdf(current.description, jira.links)
+        .text;
 
       if (plan.opensEditor) {
         const edited = await editInBuffer({
@@ -117,7 +124,7 @@ export function registerEditCommand(program: Command): void {
 
         if (edited !== undefined) {
           assertReplaceable(edited, allow, currentDescription);
-          fields.description = toAdfField(edited.text);
+          fields.description = await toAdfField(edited.text, jira);
           changed.push("description");
         }
       }
@@ -129,7 +136,7 @@ export function registerEditCommand(program: Command): void {
             // given, and readRichText returns text whenever it was.
             const draft = description as Draft;
             assertReplaceable(draft, allow, currentDescription);
-            fields.description = toAdfField(draft.text);
+            fields.description = await toAdfField(draft.text, jira);
             changed.push("description");
             break;
           }
@@ -185,8 +192,8 @@ export function registerEditCommand(program: Command): void {
  * an emptied editor buffer gets here empty: a pipe holding nothing is refused
  * when it is read, because naming a Source asserts there is text.
  */
-function toAdfField(text: string): unknown {
-  return text.length === 0 ? null : toAdf(text);
+async function toAdfField(text: string, jira: JiraClient): Promise<unknown> {
+  return text.length === 0 ? null : await toLinkedAdf(text, jira);
 }
 
 function projectKeyOf(project: unknown, issueKey: string): string {

@@ -7,7 +7,7 @@
  * [ADR 0008](../docs/adr/0008-jira-is-the-record-of-logged-time.md).
  */
 
-import { renderAdf } from "./adf.ts";
+import { type ProjectLinks, renderAdf } from "./adf.ts";
 import type { JiraClient, JiraWorklogEntry } from "./api/jira.ts";
 import type { Worklog } from "./types.ts";
 
@@ -29,6 +29,7 @@ export function assembleDay(
   issues: readonly IssueWorklogs[],
   authorId: string,
   date: string,
+  links?: ProjectLinks,
 ): Worklog[] {
   const day: Worklog[] = [];
 
@@ -37,7 +38,7 @@ export function assembleDay(
       if (entry.author?.accountId !== authorId) continue;
       if (!entry.started.startsWith(date)) continue;
 
-      day.push(toWorklog(issue.issueKey, entry));
+      day.push(toWorklog(issue.issueKey, entry, links));
     }
   }
 
@@ -68,8 +69,12 @@ export function startStamp(started: string): string {
  * The one place a Jira entry becomes a Worklog, so that a day's breakdown and a
  * Removal's receipt describe the same entry the same way.
  */
-function toWorklog(issueKey: string, entry: JiraWorklogEntry): Worklog {
-  const comment = renderAdf(entry.comment);
+function toWorklog(
+  issueKey: string,
+  entry: JiraWorklogEntry,
+  links?: ProjectLinks,
+): Worklog {
+  const comment = renderAdf(entry.comment, links);
 
   return {
     id: entry.id,
@@ -143,11 +148,12 @@ export async function readDay(
     })),
   );
 
-  return assembleDay(perIssue, accountId, date);
+  return assembleDay(perIssue, accountId, date, jira.links);
 }
 
 /** The slice of Jira a Removal touches, narrow so a Removal is provable. */
 export interface WorklogRemover {
+  readonly links?: ProjectLinks;
   getMyAccountId(): Promise<string>;
   listIssueWorklogs(issueKey: string): Promise<JiraWorklogEntry[]>;
   deleteWorklog(issueKey: string, worklogId: string): Promise<void>;
@@ -188,7 +194,7 @@ export async function removeWorklog(
 
   await jira.deleteWorklog(issueKey, worklogId);
 
-  return toWorklog(issueKey, entry);
+  return toWorklog(issueKey, entry, jira.links);
 }
 
 export function formatDuration(totalSeconds: number): string {

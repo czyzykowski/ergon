@@ -1,5 +1,6 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
+import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
 import { isDate, today } from "../../dates.ts";
 import type { Worklog } from "../../types.ts";
@@ -29,7 +30,11 @@ export function registerWorklogsCommand(program: Command): void {
       }
 
       const config = await loadConfig();
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const worklogs = await readDay(jira, date);
 
       if (options.json) {

@@ -37,6 +37,7 @@ function guard(held: unknown, supplied: boolean, force: boolean) {
     supplied,
     force,
     flag: "--description",
+    links: { baseUrl: "https://jira.example", projects: new Set(["PCK"]) },
   };
 }
 

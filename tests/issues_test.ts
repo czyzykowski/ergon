@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertFalse } from "testing/asserts.ts";
+import { toAdf } from "../src/adf.ts";
 import { mapIssue, searchFields } from "../src/api/jira.ts";
 import type { JiraIssueResponse } from "../src/api/jira.ts";
 import type { ProjectDefaults } from "../src/types.ts";
@@ -172,4 +173,19 @@ Deno.test("a search asks for every declared project's custom fields, once", () =
   assert(fields.includes("priority"));
   assert(fields.includes("duedate"));
   assertFalse(fields.includes("issuelinks"));
+});
+
+Deno.test("an issue reads a key link in its Description back bare once its project is cached", () => {
+  const links = { baseUrl: "https://jira.example", projects: new Set(["PCK"]) };
+  const issue = mapIssue(
+    {
+      id: "10001",
+      key: "PCK-2",
+      fields: { description: toAdf("Blocked by PCK-1.", links) },
+    } as JiraIssueResponse,
+    PROJECTS,
+    links,
+  );
+
+  assertEquals(issue.description, "Blocked by PCK-1.");
 });

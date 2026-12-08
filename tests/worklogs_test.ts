@@ -1,4 +1,5 @@
 import { assertEquals, assertRejects, assertThrows } from "testing/asserts.ts";
+import { toAdf } from "../src/adf.ts";
 import type { JiraWorklogEntry } from "../src/api/jira.ts";
 import {
   assembleDay,
@@ -407,4 +408,25 @@ Deno.test("a duration reads in hours and minutes, and in seconds only below a mi
   for (const [seconds, expected] of cases) {
     assertEquals(formatDuration(seconds), expected, String(seconds));
   }
+});
+
+Deno.test("a day reads a key link in a Worklog's comment back bare once its project is cached", () => {
+  const links = { baseUrl: "https://jira.example", projects: new Set(["PCK"]) };
+  const day = assembleDay(
+    [{
+      issueKey: "PCK-12",
+      worklogs: [{
+        id: "45400",
+        author: { accountId: ME },
+        started: "2026-09-17T16:00:00.000+0100",
+        timeSpentSeconds: 600,
+        comment: toAdf("Reviewed PCK-1", links),
+      }],
+    }],
+    ME,
+    "2026-09-17",
+    links,
+  );
+
+  assertEquals(only(day).description, "Reviewed PCK-1");
 });

@@ -1,10 +1,10 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { toAdf } from "../../adf.ts";
 import { JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { parseAssignee } from "../../flags.ts";
 import { isInteractive } from "../../interactive.ts";
+import { toLinkedAdf } from "../../project_keys.ts";
 import { loadState, saveState } from "../../state.ts";
 import { omitIfBlank, readRichText } from "../../text_source.ts";
 import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
@@ -89,13 +89,16 @@ export function registerNewCommand(program: Command): void {
         allow: new Set(options.allow),
       });
 
-      const text = omitIfBlank(draft?.text);
-      const description = text === undefined ? undefined : toAdf(text);
-
       // Refused here for the same reason as a bad Description source.
       const assignee = options.assignee === undefined
         ? undefined
         : parseAssignee(options.assignee);
+
+      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const text = omitIfBlank(draft?.text);
+      const description = text === undefined
+        ? undefined
+        : await toLinkedAdf(text, jira);
 
       const { issue, state: next } = await fileNewIssue({
         project: options.project,
@@ -113,7 +116,7 @@ export function registerNewCommand(program: Command): void {
         state,
         interactive,
         prompter: interactive ? cliffyPrompter : nonInteractivePrompter,
-        jira: new JiraClient(config.jira, config.defaults?.projects),
+        jira,
         useCache: usesCache(options),
       });
 

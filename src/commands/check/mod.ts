@@ -5,6 +5,9 @@ import {
   SUSPECT_RULES,
   type SuspectRule,
 } from "../../check.ts";
+import { JiraClient } from "../../api/jira.ts";
+import { loadConfig } from "../../config.ts";
+import { linksFor, projectKeys } from "../../project_keys.ts";
 import { readDraft } from "../../text_source.ts";
 
 export const SUSPECT_RULE_TYPE = new EnumType(SUSPECT_RULES);
@@ -29,6 +32,8 @@ export function registerCheckCommand(program: Command): void {
     })
     .action(async (options: CheckOptions, path: string) => {
       const draft = await readDraft(path);
+      const jira = new JiraClient((await loadConfig()).jira);
+      await linksFor(draft.text, jira.baseUrl, projectKeys(jira));
       const findings = checkDraft({
         markdown: draft.text,
         allow: new Set(options.allow),

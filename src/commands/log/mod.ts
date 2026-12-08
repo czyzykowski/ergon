@@ -1,8 +1,8 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { toAdf } from "../../adf.ts";
 import { formatJiraDate, JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
+import { toLinkedAdf } from "../../project_keys.ts";
 import { loadState, saveState } from "../../state.ts";
 import { omitIfBlank, readRichText } from "../../text_source.ts";
 import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
@@ -48,7 +48,7 @@ export function registerLogCommand(program: Command): void {
         issueKey,
         timeSpentSeconds,
         startedAt,
-        comment: text === undefined ? undefined : toAdf(text),
+        comment: text === undefined ? undefined : await toLinkedAdf(text, jira),
       });
 
       await saveState({

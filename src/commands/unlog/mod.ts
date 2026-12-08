@@ -1,5 +1,6 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
+import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
 import type { Worklog } from "../../types.ts";
 import { formatDuration, removeWorklog, startStamp } from "../../worklogs.ts";
@@ -10,7 +11,11 @@ export function registerUnlogCommand(program: Command): void {
     .description("Remove a worklog, by the id `ergon worklogs` prints.")
     .action(async (_options: unknown, issueKey: string, worklogId: string) => {
       const config = await loadConfig();
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
 
       console.log(
         renderRemoval(await removeWorklog(jira, issueKey, worklogId)),
