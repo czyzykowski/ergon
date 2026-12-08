@@ -173,6 +173,21 @@ without Degrading, so the two directions cannot drift apart. Markdown outside
 the set is refused rather than approximated, and carries no override — the draft
 is the caller's own and can simply be rewritten. _Avoid_: supported, convertible
 
+**Suspect**: Of markdown ergon can write faithfully but that is a mistake in a
+Jira body nearly every time: Jira wiki markup, a pipe table with no delimiter
+row, a path on the author's machine. A write refuses it as it refuses what is
+not Expressible, but each kind can be waived by name with `--allow`, since
+quoting a `{code}` sample or a path is sometimes the point. On a Replacement, a
+Suspect match the current content already holds is noted, not refused — see
+[ADR 0016](./docs/adr/0016-a-write-refuses-suspect-markdown.md). _Avoid_:
+invalid, lint, warning
+
+**Finding**: One problem in a draft, at the line and column where it starts,
+named by the rule that found it and carrying its fix. A construct that is not
+Expressible and a Suspect match are both Findings, so `ergon check` and a
+refused write report the same ones in the same form. _Avoid_: error, issue,
+warning, diagnostic
+
 **Replacement**: A write that overwrites existing content rather than creating
 it — editing a Description, editing a Comment. A Replacement is guarded because
 nothing in the invocation names the content it is about to destroy, and Jira
