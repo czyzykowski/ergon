@@ -283,12 +283,12 @@ human picked, so it is Interactive-only in both directions — see
 _Avoid_: cache, history, session
 
 **Cache**: Jira metadata saved locally to avoid refetching — epics, labels,
-boards, field options. A Cache holds only facts that change when someone changes
-Jira's configuration. A fact with a shelf life is never cached, however cheap it
-would be to keep: which Sprint is active was cached once and went on being
-reported as current for months. Distinct from Remembered state: a Cache holds
-facts about Jira, Remembered state holds the operator's past choices. _Avoid_:
-store, snapshot
+boards, field options, the site's project keys. A Cache holds only facts that
+change when someone changes Jira's configuration. A fact with a shelf life is
+never cached, however cheap it would be to keep: which Sprint is active was
+cached once and went on being reported as current for months. Distinct from
+Remembered state: a Cache holds facts about Jira, Remembered state holds the
+operator's past choices. _Avoid_: store, snapshot
 
 **Declared**: Of a project the operator has set ergon up for, as distinct from
 the many other projects on the Jira site. Any project on the site can be

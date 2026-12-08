@@ -121,10 +121,76 @@ ergon log PCK-12 2h --description - < note.md
   description, as it always has.
 - The file is read, and its markdown checked, before the first prompt and the
   first Jira call — so a mistyped path or an image ergon cannot write costs an
-  error rather than six answered prompts. A refusal from a file names the file:
-  `Rewrite spec.md without it.`
+  error rather than six answered prompts. A refusal names the file and the line
+  of each problem, as `ergon check` does: `spec.md:4:1: unexpressible: …`.
 - `none` is not a sentinel here. `--description-file none` reads a file called
   `none`; omit the flag to create an issue with no description.
+
+### Checking a draft
+
+Every rich-text write (`ergon new --description`, `ergon edit --description`,
+`ergon comment` and `ergon log --description`) checks its markdown before Jira
+sees it. `ergon check` runs the same check and writes nothing:
+
+```
+ergon check draft.md
+ergon check - < draft.md
+ergon check draft.md --allow local-path
+```
+
+Each problem is a Finding, printed one per line in source order:
+
+```
+draft.md:3:1: wiki: Jira wiki heading "h3."; write "###"
+draft.md:7:12: local-path: local path "/Users/me/notes.md"; a teammate can't open it. Link the file on GitHub, or quote what matters
+```
+
+- `ergon check` prints Findings on stdout and exits 1 when it found any, 0 when
+  it found none, and 2 when it could not check: bad usage, an unreadable file,
+  or a project list it could not fetch (see below). The error goes to stderr.
+- A write refuses any Finding: it prints them on stderr in the same form,
+  followed by a line naming `ergon check` and `--allow`, and writes nothing. A
+  Finding names its draft by path, `-` for stdin, the flag for inline text, or
+  `editor` for the editor buffer.
+- `unexpressible` is markdown ergon cannot write at all: an image, raw HTML,
+  code inside bold, a list only partly a checklist. Nothing waives it.
+- The Suspect rules catch markdown ergon would write faithfully but that is a
+  mistake in a Jira body nearly every time: `wiki` (an `h3.` heading,
+  `{{monospace}}`, `{code}`, `{noformat}`, `{panel}`, `{quote}`, `{color}`),
+  `table` (pipe rows with no `| --- |` delimiter row), and `local-path`
+  (`/Users/`, `/home/`, `/tmp/`, `/private/`, `/var/folders/`, `~/`, `$TMPDIR`,
+  `.scratch/`, `file://`). Wiki markup inside a code span or a fence is never
+  flagged; a path is, wherever it is.
+- `--allow <rule>` waives one Suspect rule and can be repeated:
+  `--allow wiki --allow local-path`. `ergon check`, `new`, `edit`, `comment` and
+  `log` all take it, so a clean check with the same flags means the write goes
+  through. `--force` waives no Finding; it only overwrites content ergon cannot
+  reproduce ([ADR 0016](./docs/adr/0016-a-write-refuses-suspect-markdown.md)).
+- Replacing a description or a comment that already holds a Suspect match does
+  not refuse that match again. Each one the current content has is noted on
+  stderr, `note: 3:12: local-path: already in the current content`, and the
+  write goes ahead. A second copy, or a new match, is still refused. The Suspect
+  check waits for the current content to be fetched; markdown ergon cannot write
+  is refused before any Jira call.
+
+### Ticket keys, line breaks and tildes
+
+- A bare ticket key such as `PCK-123` in a body becomes a link to that ticket
+  when its project exists on the site, keeping bold or italics around it. A key
+  in code or in a link, or one whose project the site lacks (`GPT-4`, `UTF-8`),
+  is left as it is. Reading a body back shows such a link as the bare key again,
+  so what you wrote is what you read.
+- Which projects exist is cached in `~/.config/ergon/cache/project-keys.json`. A
+  key whose project the cache lacks refetches the project list, once per run; a
+  body with no key reads nothing. A failed fetch fails the write, and makes
+  `ergon check` exit 2, rather than guessing. Reading never fetches: a link to a
+  project not yet cached reads back as an explicit link, which writes back as
+  one.
+- A line break inside a paragraph is a space, as any markdown renderer shows it,
+  so a hand-wrapped paragraph posts as one paragraph. End a line with `\` for a
+  hard line break.
+- A `~` reads back bare unless it could strike text through (`~a~`) or open a
+  fenced block (`~~~` at the start of a line), where it reads back as `\~`.
 
 ### Reading an issue
 
@@ -612,6 +678,8 @@ EOF
   or a nesting Jira's schema forbids such as a table inside a list item — is
   refused by name, with no flag to override it: the draft is yours, so rewrite
   it. There is no way to write literal unformatted text; fence it instead.
+  Suspect markdown is refused too, unless waived with `--allow` (see
+  [Checking a draft](#checking-a-draft)).
 - Rewriting a description ergon could not reproduce is refused separately, since
   that content is someone else's and Jira keeps no undo. Pass `--force` with
   `--description` to replace it outright, or edit it in Jira; `--force` is not
