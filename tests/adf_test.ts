@@ -54,17 +54,38 @@ Deno.test("toAdf makes a paragraph of each markdown paragraph", () => {
   });
 });
 
-Deno.test("toAdf turns a wrapped line into a break, which is all ADF has", () => {
-  assertEquals(toAdf("a\nb").content, [
+Deno.test("toAdf joins a hand-wrapped line with a space, as CommonMark reads it", () => {
+  for (const markdown of ["a\nb", "a \nb", "a\r\n  b", "a\rb"]) {
+    assertEquals(
+      toAdf(markdown).content,
+      [paragraph("a b")],
+      JSON.stringify(markdown),
+    );
+  }
+});
+
+Deno.test("toAdf keeps a wrap inside emphasis a space within its run", () => {
+  assertEquals(toAdf("**a\nb**").content, [
     {
       type: "paragraph",
-      content: [
-        { type: "text", text: "a" },
-        { type: "hardBreak" },
-        { type: "text", text: "b" },
-      ],
+      content: [{ type: "text", text: "a b", marks: [{ type: "strong" }] }],
     },
   ]);
+});
+
+Deno.test("toAdf writes an explicit line break as a hard break", () => {
+  for (const markdown of ["a\\\nb", "a  \nb"]) {
+    assertEquals(toAdf(markdown).content, [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "a" },
+          { type: "hardBreak" },
+          { type: "text", text: "b" },
+        ],
+      },
+    ], JSON.stringify(markdown));
+  }
 });
 
 Deno.test("toAdf writes an empty description as an empty document", () => {

@@ -344,8 +344,6 @@ function inlineFrom(nodes: MdNode[], marks: AdfNode[] = []): AdfNode[] {
 
 function inlineNodeFrom(node: MdNode, marks: AdfNode[]): AdfNode[] {
   switch (node.type) {
-    // ADF has no soft break, so a wrapped line becomes an explicit one. This
-    // is the canonicalisation the semantic guarantee allows for.
     case "text":
       return textNodes(node.value ?? "", marks);
 
@@ -402,12 +400,9 @@ function refuseMarksAroundCode(marks: AdfNode[]): void {
 }
 
 function textNodes(value: string, marks: AdfNode[]): AdfNode[] {
-  return value
-    .split("\n")
-    .flatMap((line, index) => [
-      ...(index > 0 ? [{ type: "hardBreak" }] : []),
-      ...(line.length > 0 ? [textNode(line, marks)] : []),
-    ]);
+  return value.length > 0
+    ? [textNode(value.replace(/\r\n?|\n/g, " "), marks)]
+    : [];
 }
 
 function textNode(text: string, marks: AdfNode[]): AdfNode {
