@@ -355,7 +355,7 @@ Deno.test("stop of a key that is not running says so and succeeds", async () => 
 
 Deno.test("a keyless stop without a terminal refuses and lists what is running", async () => {
   await withTestHome(async (env) => {
-    await writeInterval(env.HOME ?? "", "PCK-1", "2026-12-07T08:14:00.000Z");
+    await writeInterval(env.HOME ?? "", "PCK-1", new Date().toISOString());
 
     const run = await runErgonWith({ ...env, ...WARSAW }, "stop");
 
