@@ -1,16 +1,28 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { JiraClient, type JiraFieldOption } from "../../api/jira.ts";
 import { loadConfig } from "../../config.ts";
+import type { JsonField } from "../../json_fields.ts";
+import { withJsonFields } from "../../json_help.ts";
 
 interface ClientSowsOptions {
   json?: boolean;
 }
+
+export const CLIENT_SOW_JSON_FIELDS: readonly JsonField[] = [
+  { key: "id", type: "string", meaning: "Jira's option id." },
+  {
+    key: "value",
+    type: "string",
+    meaning: "The option's display value.",
+  },
+];
 
 export function registerClientSowsCommand(program: Command): void {
   program
     .command("client-sows <projectKey:string>")
     .description("List the Client SOW options a project accepts.")
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({ kind: "list", fields: CLIENT_SOW_JSON_FIELDS }))
     .action(async (options: ClientSowsOptions, projectKey: string) => {
       const config = await loadConfig();
       const fieldId = config.defaults?.projects?.[projectKey]?.fields
@@ -29,12 +41,7 @@ export function registerClientSowsCommand(program: Command): void {
       const jira = new JiraClient(config.jira, config.defaults?.projects);
       // Deliberately uncached: the point of the command is what Jira accepts
       // now, and the metadata cache has no expiry.
-      const sows = await jira.getFieldOptions(fieldId);
-      // Jira returns more per option than the field id and value; narrow it so
-      // --json stays a stable contract rather than a passthrough.
-      const sorted = sows
-        .map((sow) => ({ id: sow.id, value: sow.value }))
-        .sort((a, b) => a.value.localeCompare(b.value));
+      const sorted = clientSowOptions(await jira.getFieldOptions(fieldId));
 
       if (options.json) {
         console.log(JSON.stringify(sorted, null, 2));
@@ -50,4 +57,12 @@ export function registerClientSowsCommand(program: Command): void {
         console.log(sow.value);
       }
     });
+}
+
+export function clientSowOptions(
+  options: readonly JiraFieldOption[],
+): JiraFieldOption[] {
+  return options
+    .map((option) => ({ id: option.id, value: option.value }))
+    .sort((a, b) => a.value.localeCompare(b.value));
 }

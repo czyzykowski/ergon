@@ -1,6 +1,7 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
 import { loadConfig } from "../../config.ts";
+import { withJsonFields } from "../../json_help.ts";
 
 interface LabelsOptions {
   filter?: string;
@@ -16,6 +17,10 @@ export function registerLabelsCommand(program: Command): void {
       "Only labels containing this substring (case-insensitive)",
     )
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({
+      kind: "strings",
+      meaning: "each a label's name, after --filter.",
+    }))
     .action(async (options: LabelsOptions) => {
       const config = await loadConfig();
       const jira = new JiraClient(config.jira, config.defaults?.projects);

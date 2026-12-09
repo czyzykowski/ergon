@@ -1,8 +1,9 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { ISSUE_JSON_FIELDS, JiraClient } from "../../api/jira.ts";
 import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
 import { localDay } from "../../dates.ts";
+import { withJsonFields } from "../../json_help.ts";
 import type { JiraIssue } from "../../types.ts";
 
 interface GetOptions {
@@ -14,6 +15,7 @@ export function registerGetCommand(program: Command): void {
     .command("get <issueKey:string>")
     .description("Fetch a single Jira issue by key.")
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({ kind: "record", fields: ISSUE_JSON_FIELDS }))
     .action(async (options: GetOptions, issueKey: string) => {
       const config = await loadConfig();
       const jira = new JiraClient(

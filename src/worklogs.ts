@@ -9,6 +9,7 @@
 
 import { type ProjectLinks, renderAdf } from "./adf.ts";
 import type { JiraClient, JiraWorklogEntry } from "./api/jira.ts";
+import type { JsonField } from "./json_fields.ts";
 import type { Worklog } from "./types.ts";
 
 /** An issue's worklogs, which is how Jira's API is shaped: one read per issue. */
@@ -64,6 +65,31 @@ export function startTime(started: string): string {
 export function startStamp(started: string): string {
   return `${started.slice(0, 10)} ${startTime(started)}`;
 }
+
+export const WORKLOG_JSON_FIELDS: readonly JsonField[] = [
+  {
+    key: "id",
+    type: "string",
+    meaning: "Jira's own id, and the handle ergon unlog takes.",
+  },
+  { key: "issueKey", type: "string" },
+  {
+    key: "started",
+    type: "string",
+    meaning: "Jira's own timestamp, offset and all.",
+  },
+  { key: "timeSpentSeconds", type: "number" },
+  {
+    key: "description",
+    type: "string|null",
+    meaning: "The worklog comment as markdown; null when there is none.",
+  },
+  {
+    key: "descriptionDegraded",
+    type: "string[]",
+    meaning: "What the comment lost being read out.",
+  },
+];
 
 /**
  * The one place a Jira entry becomes a Worklog, so that a day's breakdown and a

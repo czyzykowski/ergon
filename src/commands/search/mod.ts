@@ -1,7 +1,8 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { ISSUE_JSON_FIELDS, JiraClient } from "../../api/jira.ts";
 import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig, requireDeclaredProject } from "../../config.ts";
+import { withJsonFields } from "../../json_help.ts";
 
 interface SearchOptions {
   project?: string;
@@ -18,6 +19,7 @@ export function registerSearchCommand(program: Command): void {
     .option("--status <status:string>", "Comma-separated statuses")
     .option("--json", "Output raw JSON")
     .option("--limit <limit:number>", "Max results", { default: 20 })
+    .help(withJsonFields({ kind: "list", fields: ISSUE_JSON_FIELDS }))
     .action(async (options: SearchOptions, query: string) => {
       const config = await loadConfig();
 

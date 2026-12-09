@@ -1,7 +1,8 @@
 import { dirname, resolve } from "path/mod.ts";
 import type { Command } from "cliffy/command/mod.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { ATTACHMENT_JSON_FIELDS, JiraClient } from "../../api/jira.ts";
 import { loadConfig } from "../../config.ts";
+import { withJsonFields } from "../../json_help.ts";
 import { loadState } from "../../state.ts";
 import { timestamp } from "../../timestamp.ts";
 import type { Attachment } from "../../types.ts";
@@ -22,6 +23,7 @@ export function registerAttachmentsCommand(program: Command): void {
       "Fetch the selected attachments into <dir> as <id>-<filename>",
     )
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({ kind: "list", fields: ATTACHMENT_JSON_FIELDS }))
     .action(async (
       options: AttachmentsOptions,
       issueKey?: string,

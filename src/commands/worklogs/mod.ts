@@ -3,12 +3,14 @@ import { JiraClient } from "../../api/jira.ts";
 import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
 import { isDate, today } from "../../dates.ts";
+import { withJsonFields } from "../../json_help.ts";
 import type { Worklog } from "../../types.ts";
 import {
   formatDuration,
   readDay,
   startTime,
   totalSeconds,
+  WORKLOG_JSON_FIELDS,
 } from "../../worklogs.ts";
 
 interface WorklogsOptions {
@@ -22,6 +24,7 @@ export function registerWorklogsCommand(program: Command): void {
     .description("Show a day's logged time, broken down by issue.")
     .option("--date <date:string>", "Day to read, in YYYY-MM-DD format")
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({ kind: "list", fields: WORKLOG_JSON_FIELDS }))
     .action(async (options: WorklogsOptions) => {
       const date = options.date ?? today();
 

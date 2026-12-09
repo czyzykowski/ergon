@@ -1,10 +1,11 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { renderAdf } from "../../adf.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { COMMENT_JSON_FIELDS, JiraClient } from "../../api/jira.ts";
 import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { editInBuffer } from "../../editor.ts";
 import { isInteractive } from "../../interactive.ts";
+import { withJsonFields } from "../../json_help.ts";
 import { assertRewritable } from "../../rewrite.ts";
 import { readProjectKeys, toLinkedAdf } from "../../project_keys.ts";
 import { loadState } from "../../state.ts";
@@ -41,6 +42,7 @@ export function registerCommentCommand(program: Command): void {
     .type("rule", SUSPECT_RULE_TYPE)
     .option("--allow <rule:rule>", ALLOW_HELP, { collect: true })
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({ kind: "record", fields: COMMENT_JSON_FIELDS }))
     .action(async (options: CommentOptions, issueKey?: string) => {
       const config = await loadConfig();
       const state = await loadState();
