@@ -42,7 +42,10 @@ Seven specs in `specs/` (local working material), in any order that keeps every
       (2026-12-08) confirmed Jira renders an autolinked key as a link
       (`<a href=".../browse/SCRUM-2">`), and `ergon comments` read it back bare
       once `ergon check` had cached the project list.
-- [ ] `json-contract.md`. After: replay server.
+- [x] `json-contract.md`. The free site now holds Epic 1 (SCRUM-5) and Task 5
+      (SCRUM-6) under it, recorded as `get-issue-with-parent` and `ls-project`.
+      Its Subtask 2.1 (SCRUM-4) comes back with no `parent` field at all, from
+      `get` and from a search alike.
 - [ ] `one-interface.md`. After: `local-timers.md`, `json-contract.md`.
 - [ ] The rest of `partial-failures.md`. After: replay server,
       `one-interface.md`.
