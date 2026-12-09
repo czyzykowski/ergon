@@ -184,8 +184,7 @@ export interface JiraComment {
   bodyDegraded: string[];
   created: string;
   updated: string;
-  /** Present only when the Comment carries a restriction. */
-  visibility?: CommentVisibility;
+  visibility: CommentVisibility | null;
 }
 
 /** A record of time spent on an issue, as ergon hands it out. */

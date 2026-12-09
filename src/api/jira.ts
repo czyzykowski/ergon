@@ -1096,19 +1096,14 @@ export function mapComment(
     bodyDegraded: body.degraded,
     created: comment.created ?? "",
     updated: comment.updated ?? "",
+    visibility: comment.visibility?.type && comment.visibility.value
+      ? { type: comment.visibility.type, value: comment.visibility.value }
+      : null,
   };
 
   // Absent rather than empty, so a hidden author never reads as a real one.
   const author = comment.author?.displayName;
   if (author) mapped.author = author;
-
-  // Absent rather than null when unrestricted, which is the normal case.
-  if (comment.visibility?.type && comment.visibility.value) {
-    mapped.visibility = {
-      type: comment.visibility.type,
-      value: comment.visibility.value,
-    };
-  }
 
   return mapped;
 }
