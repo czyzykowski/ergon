@@ -5,7 +5,7 @@ description: Drive a freshly built ergon CLI against the free Jira test site and
 
 # Verify ergon
 
-ergon's surface is the `ergon` CLI (plain stdout/stderr/exit codes, `--json`, and cliffy prompts at a terminal). Its only external system is Jira. Verification runs the compiled binary, as the user runs it, against the free Jira Cloud site `https://ergontest.atlassian.net` (project `SCRUM`, board 1), which exists only for ergon's testing ([ADR 0018](../../../docs/adr/0018-jiras-answers-in-tests-are-recorded-not-written.md)). Writes there are fine; the user's real Jira and real `~/.config/ergon` are never touched.
+ergon's surface is the `ergon` CLI (plain stdout/stderr/exit codes, `--json`, and cliffy prompts at a terminal). Its only external system is Jira. Verification runs the compiled binary, as the user runs it, against the free Jira Cloud site `https://ergontest.atlassian.net` (projects `SCRUM` and `ERG`, see the feature map), which exists only for ergon's testing ([ADR 0018](../../../docs/adr/0018-jiras-answers-in-tests-are-recorded-not-written.md)). Writes there are fine; the user's real Jira and real `~/.config/ergon` are never touched.
 
 Every step goes through one helper, run from the repo root:
 

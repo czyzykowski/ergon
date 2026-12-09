@@ -33,6 +33,6 @@ Preconditions:
 ## Gotchas
 
 - `ls` without `--all` is the operator's issues only, and the fixtures are unassigned: an empty list there is correct, not a failed fetch.
-- `ls --order board` on SCRUM is limited: board 1 is a simple (team-managed) board with no sprints. Verify ordering on a board with sprints only after the site has one.
+- `ls --order board` and `ls --sprint` need sprints, so drive them on ERG: `$V run $RUN -- ls --order board --project ERG --all` lists ERG-2, ERG-3, ERG-1 (active sprint, next sprint, backlog), and `ls --sprint --project ERG --all` lists ERG-2 alone. SCRUM's board 1 is a simple board without sprints.
 - `--status` is not checked: a misspelt status finds nothing and exits 0.
 - Search is eventually consistent: an issue created seconds ago may not be found yet.

@@ -30,7 +30,13 @@ Seven specs in `specs/` (local working material), in any order that keeps every
 - [x] Free Jira Cloud site for recording, and its API token (ADR 0018). The site
       is `https://ergontest.atlassian.net`. The account's email and token go in
       `ERGON_RECORD_EMAIL` and `ERGON_RECORD_TOKEN` (`.envrc`), never in the
-      repo.
+      repo. SCRUM is team-managed: its board is `simple`, and a custom field
+      made through `/rest/api/3/field` never reaches it, so Client SOW and
+      sprints live on a second, company-managed project, ERG (2026-12-09): scrum
+      board 2, Client SOW `customfield_10046`, sprints 4 (active) and 5. The
+      scrum template also made an undated future sprint, deleted. Since ERG
+      exists, re-recording `comment-links-a-key` lists it in
+      `/rest/api/3/project`.
 - [x] Replay server, the first slice of `partial-failures.md`. After: the free
       site.
 - [x] `local-timers.md`. A live `stop` on the free site (2026-12-07) confirmed

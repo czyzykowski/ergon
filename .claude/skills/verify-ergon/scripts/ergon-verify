@@ -4,9 +4,8 @@
 set -euo pipefail
 
 SITE="https://ergontest.atlassian.net"
-PROJECT="SCRUM"
 SPRINT_FIELD="customfield_10020"
-BOARD_ID=1
+CLIENT_SOW_FIELD="customfield_10046"
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(git -C "$SKILL_DIR" rev-parse --show-toplevel)"
@@ -87,12 +86,17 @@ jira:
   email: \${ERGON_RECORD_EMAIL}
   apiToken: \${ERGON_RECORD_TOKEN}
 defaults:
-  project: $PROJECT
+  project: SCRUM
   projects:
-    $PROJECT:
+    SCRUM:
       fields:
         sprintFieldId: $SPRINT_FIELD
-        sprintBoardId: $BOARD_ID
+        sprintBoardId: 1
+    ERG:
+      fields:
+        sprintFieldId: $SPRINT_FIELD
+        sprintBoardId: 2
+        clientSowFieldId: $CLIENT_SOW_FIELD
 EOF
 
   for opener in open xdg-open; do
