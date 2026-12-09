@@ -105,8 +105,8 @@ export interface JiraIssue {
   statusCategory: string;
   issueType: string;
   projectKey: string;
-  parentKey?: string;
-  parentSummary?: string;
+  parentKey: string | null;
+  parentSummary: string | null;
   assignee: string | null;
   /**
    * The Reporter's display name, or null when Jira reports none. Absent from a

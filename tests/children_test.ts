@@ -14,6 +14,7 @@ const CHILD: JiraIssue = {
   issueType: "Task",
   projectKey: "PCK",
   parentKey: "PCK-12",
+  parentSummary: "Fix login redirect",
   assignee: null,
   labels: ["auth"],
   created: "2026-08-01T09:12:00.000+0100",
