@@ -12,6 +12,8 @@ const ISSUE: JiraIssue = {
   statusCategory: "indeterminate",
   issueType: "Task",
   projectKey: "PCK",
+  parentKey: null,
+  parentSummary: null,
   assignee: "Lukasz Czyzykowski",
   reporter: "Ada Lovelace",
   labels: [],

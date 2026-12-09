@@ -2,7 +2,8 @@ import { assert, assertEquals, assertFalse } from "testing/asserts.ts";
 import { toAdf } from "../src/adf.ts";
 import { mapIssue, searchFields } from "../src/api/jira.ts";
 import type { JiraIssueResponse } from "../src/api/jira.ts";
-import type { ProjectDefaults } from "../src/types.ts";
+import type { JiraIssue, ProjectDefaults } from "../src/types.ts";
+import { recordedIssue, recordedSearch } from "./recorded.ts";
 
 const SPRINT_FIELD = "customfield_10010";
 const SOW_FIELD = "customfield_10200";
@@ -188,4 +189,41 @@ Deno.test("an issue reads a key link in its Description back bare once its proje
   );
 
   assertEquals(issue.description, "Blocked by PCK-1.");
+});
+
+function asJson(issue: JiraIssue): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(issue));
+}
+
+Deno.test("an issue with no Parent carries a null parentKey and parentSummary in its JSON", async () => {
+  const issue = asJson(mapIssue(await recordedIssue("get-issue"), {}));
+
+  assert("parentKey" in issue);
+  assert("parentSummary" in issue);
+  assertEquals(issue.parentKey, null);
+  assertEquals(issue.parentSummary, null);
+});
+
+Deno.test("a fetched issue under an Epic names it as its Parent", async () => {
+  const issue = mapIssue(await recordedIssue("get-issue-with-parent"), {});
+
+  assertEquals(issue.parentKey, "SCRUM-1");
+  assertEquals(issue.parentSummary, "Epic 1");
+});
+
+Deno.test("a search gives each issue its Parent, or null when it has none", async () => {
+  const parents = (await recordedSearch("ls-project"))
+    .map((found) => mapIssue(found, {}))
+    .map((
+      { key, parentKey, parentSummary },
+    ) => [key, parentKey, parentSummary]);
+
+  assertEquals(parents, [
+    ["SCRUM-6", "SCRUM-5", "Epic 1"],
+    ["SCRUM-5", null, null],
+    ["SCRUM-3", null, null],
+    ["SCRUM-1", null, null],
+    ["SCRUM-2", null, null],
+    ["SCRUM-4", null, null],
+  ]);
 });

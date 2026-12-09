@@ -1,0 +1,491 @@
+{
+  "command": [
+    "ls",
+    "--project",
+    "SCRUM",
+    "--all",
+    "--limit",
+    "50"
+  ],
+  "liveCommand": [
+    "ls",
+    "--project",
+    "SCRUM",
+    "--all",
+    "--limit",
+    "50"
+  ],
+  "code": 0,
+  "stdout": "SCRUM-6 [To Do] Task 5\nSCRUM-5 [To Do] Epic 1\nSCRUM-3 [In Progress] Task 3\nSCRUM-1 [To Do] Task 1\nSCRUM-2 [In Progress] Task 2\nSCRUM-4 [To Do] Subtask 2.1\n",
+  "stderr": "",
+  "exchanges": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/rest/api/3/search/jql",
+        "query": {},
+        "body": {
+          "jql": "project = SCRUM ORDER BY updated DESC",
+          "maxResults": 50,
+          "fields": [
+            "summary",
+            "status",
+            "issuetype",
+            "project",
+            "parent",
+            "assignee",
+            "description",
+            "labels",
+            "created",
+            "updated",
+            "timetracking",
+            "priority",
+            "duedate",
+            "customfield_10020"
+          ]
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": {
+          "issues": [
+            {
+              "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+              "id": "{{id:6}}",
+              "self": "{{baseUrl}}/rest/api/3/issue/{{id:6}}",
+              "key": "SCRUM-{{issue:6}}",
+              "fields": {
+                "summary": "Task 5",
+                "issuetype": {
+                  "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:4}}",
+                  "id": "{{id:4}}",
+                  "description": "Tasks track small, distinct pieces of work.",
+                  "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+                  "name": "Task",
+                  "subtask": false,
+                  "avatarId": 10318,
+                  "entityId": "91895557-88a1-4753-aaff-549cb79e897b",
+                  "hierarchyLevel": 0
+                },
+                "parent": {
+                  "id": "{{id:5}}",
+                  "key": "SCRUM-{{issue:5}}",
+                  "self": "{{baseUrl}}/rest/api/3/issue/{{id:5}}",
+                  "fields": {
+                    "summary": "Epic 1",
+                    "status": {
+                      "self": "{{baseUrl}}/rest/api/3/status/{{id:1}}",
+                      "description": "",
+                      "iconUrl": "{{baseUrl}}/images/icons/statuses/generic.png",
+                      "name": "To Do",
+                      "id": "{{id:1}}",
+                      "statusCategory": {
+                        "self": "{{baseUrl}}/rest/api/3/statuscategory/2",
+                        "id": 2,
+                        "key": "new",
+                        "colorName": "blue-gray",
+                        "name": "To Do"
+                      }
+                    },
+                    "priority": {
+                      "self": "{{baseUrl}}/rest/api/3/priority/3",
+                      "iconUrl": "{{baseUrl}}/images/icons/priorities/medium_new.svg",
+                      "name": "Medium",
+                      "id": "3"
+                    },
+                    "issuetype": {
+                      "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:2}}",
+                      "id": "{{id:2}}",
+                      "description": "Epics track collections of related bugs, stories, and tasks.",
+                      "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+                      "name": "Epic",
+                      "subtask": false,
+                      "avatarId": 10307,
+                      "entityId": "bfff575c-b7d7-42b3-8bc2-09b785952d9d",
+                      "hierarchyLevel": 1
+                    }
+                  }
+                },
+                "created": "{{time:11}}",
+                "description": null,
+                "project": {
+                  "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+                  "id": "{{id:1}}",
+                  "key": "SCRUM",
+                  "name": "My Software Team",
+                  "projectTypeKey": "software",
+                  "simplified": true,
+                  "avatarUrls": {
+                    "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+                    "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+                    "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+                    "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+                  }
+                },
+                "customfield_10020": null,
+                "priority": {
+                  "self": "{{baseUrl}}/rest/api/3/priority/3",
+                  "iconUrl": "{{baseUrl}}/images/icons/priorities/medium_new.svg",
+                  "name": "Medium",
+                  "id": "3"
+                },
+                "timetracking": {},
+                "labels": [],
+                "duedate": null,
+                "assignee": null,
+                "updated": "{{time:12}}",
+                "status": {
+                  "self": "{{baseUrl}}/rest/api/3/status/{{id:1}}",
+                  "description": "",
+                  "iconUrl": "{{baseUrl}}/images/icons/statuses/generic.png",
+                  "name": "To Do",
+                  "id": "{{id:1}}",
+                  "statusCategory": {
+                    "self": "{{baseUrl}}/rest/api/3/statuscategory/2",
+                    "id": 2,
+                    "key": "new",
+                    "colorName": "blue-gray",
+                    "name": "To Do"
+                  }
+                }
+              }
+            },
+            {
+              "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+              "id": "{{id:5}}",
+              "self": "{{baseUrl}}/rest/api/3/issue/{{id:5}}",
+              "key": "SCRUM-{{issue:5}}",
+              "fields": {
+                "summary": "Epic 1",
+                "issuetype": {
+                  "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:2}}",
+                  "id": "{{id:2}}",
+                  "description": "Epics track collections of related bugs, stories, and tasks.",
+                  "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+                  "name": "Epic",
+                  "subtask": false,
+                  "avatarId": 10307,
+                  "entityId": "bfff575c-b7d7-42b3-8bc2-09b785952d9d",
+                  "hierarchyLevel": 1
+                },
+                "created": "{{time:9}}",
+                "description": null,
+                "project": {
+                  "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+                  "id": "{{id:1}}",
+                  "key": "SCRUM",
+                  "name": "My Software Team",
+                  "projectTypeKey": "software",
+                  "simplified": true,
+                  "avatarUrls": {
+                    "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+                    "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+                    "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+                    "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+                  }
+                },
+                "customfield_10020": null,
+                "priority": {
+                  "self": "{{baseUrl}}/rest/api/3/priority/3",
+                  "iconUrl": "{{baseUrl}}/images/icons/priorities/medium_new.svg",
+                  "name": "Medium",
+                  "id": "3"
+                },
+                "timetracking": {},
+                "labels": [],
+                "duedate": null,
+                "assignee": null,
+                "updated": "{{time:10}}",
+                "status": {
+                  "self": "{{baseUrl}}/rest/api/3/status/{{id:1}}",
+                  "description": "",
+                  "iconUrl": "{{baseUrl}}/images/icons/statuses/generic.png",
+                  "name": "To Do",
+                  "id": "{{id:1}}",
+                  "statusCategory": {
+                    "self": "{{baseUrl}}/rest/api/3/statuscategory/2",
+                    "id": 2,
+                    "key": "new",
+                    "colorName": "blue-gray",
+                    "name": "To Do"
+                  }
+                }
+              }
+            },
+            {
+              "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+              "id": "{{id:3}}",
+              "self": "{{baseUrl}}/rest/api/3/issue/{{id:3}}",
+              "key": "SCRUM-{{issue:3}}",
+              "fields": {
+                "summary": "Task 3",
+                "issuetype": {
+                  "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:4}}",
+                  "id": "{{id:4}}",
+                  "description": "Tasks track small, distinct pieces of work.",
+                  "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+                  "name": "Task",
+                  "subtask": false,
+                  "avatarId": 10318,
+                  "entityId": "91895557-88a1-4753-aaff-549cb79e897b",
+                  "hierarchyLevel": 0
+                },
+                "created": "{{time:3}}",
+                "description": {
+                  "type": "doc",
+                  "version": 1,
+                  "content": []
+                },
+                "project": {
+                  "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+                  "id": "{{id:1}}",
+                  "key": "SCRUM",
+                  "name": "My Software Team",
+                  "projectTypeKey": "software",
+                  "simplified": true,
+                  "avatarUrls": {
+                    "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+                    "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+                    "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+                    "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+                  }
+                },
+                "customfield_10020": null,
+                "priority": null,
+                "timetracking": {},
+                "labels": [],
+                "duedate": null,
+                "assignee": null,
+                "updated": "{{time:8}}",
+                "status": {
+                  "self": "{{baseUrl}}/rest/api/3/status/3",
+                  "description": "This work item is being actively worked on at the moment by the assignee.",
+                  "iconUrl": "{{baseUrl}}/images/icons/statuses/inprogress.png",
+                  "name": "In Progress",
+                  "id": "3",
+                  "statusCategory": {
+                    "self": "{{baseUrl}}/rest/api/3/statuscategory/4",
+                    "id": 4,
+                    "key": "indeterminate",
+                    "colorName": "yellow",
+                    "name": "In Progress"
+                  }
+                }
+              }
+            },
+            {
+              "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+              "id": "{{id:1}}",
+              "self": "{{baseUrl}}/rest/api/3/issue/{{id:1}}",
+              "key": "SCRUM-{{issue:1}}",
+              "fields": {
+                "summary": "Task 1",
+                "issuetype": {
+                  "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:4}}",
+                  "id": "{{id:4}}",
+                  "description": "Tasks track small, distinct pieces of work.",
+                  "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+                  "name": "Task",
+                  "subtask": false,
+                  "avatarId": 10318,
+                  "entityId": "91895557-88a1-4753-aaff-549cb79e897b",
+                  "hierarchyLevel": 0
+                },
+                "created": "{{time:1}}",
+                "description": {
+                  "type": "doc",
+                  "version": 1,
+                  "content": []
+                },
+                "project": {
+                  "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+                  "id": "{{id:1}}",
+                  "key": "SCRUM",
+                  "name": "My Software Team",
+                  "projectTypeKey": "software",
+                  "simplified": true,
+                  "avatarUrls": {
+                    "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+                    "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+                    "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+                    "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+                  }
+                },
+                "customfield_10020": [
+                  {
+                    "id": 2,
+                    "name": "SCRUM Sprint 0",
+                    "state": "active",
+                    "boardId": 1,
+                    "startDate": "2026-11-30T16:33:50.701Z",
+                    "endDate": "2026-12-14T16:33:50.701Z"
+                  }
+                ],
+                "priority": null,
+                "timetracking": {
+                  "remainingEstimate": "0m",
+                  "timeSpent": "0m",
+                  "remainingEstimateSeconds": 0,
+                  "timeSpentSeconds": 0
+                },
+                "labels": [],
+                "duedate": "2026-12-05",
+                "assignee": null,
+                "updated": "{{time:7}}",
+                "status": {
+                  "self": "{{baseUrl}}/rest/api/3/status/{{id:1}}",
+                  "description": "",
+                  "iconUrl": "{{baseUrl}}/images/icons/statuses/generic.png",
+                  "name": "To Do",
+                  "id": "{{id:1}}",
+                  "statusCategory": {
+                    "self": "{{baseUrl}}/rest/api/3/statuscategory/2",
+                    "id": 2,
+                    "key": "new",
+                    "colorName": "blue-gray",
+                    "name": "To Do"
+                  }
+                }
+              }
+            },
+            {
+              "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+              "id": "{{id:2}}",
+              "self": "{{baseUrl}}/rest/api/3/issue/{{id:2}}",
+              "key": "SCRUM-{{issue:2}}",
+              "fields": {
+                "summary": "Task 2",
+                "issuetype": {
+                  "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:5}}",
+                  "id": "{{id:5}}",
+                  "description": "Stories track functionality or features expressed as user goals.",
+                  "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10315?size=medium",
+                  "name": "Story",
+                  "subtask": false,
+                  "avatarId": 10315,
+                  "entityId": "33909f21-1014-413a-9376-d868f9a5c8bf",
+                  "hierarchyLevel": 0
+                },
+                "created": "{{time:2}}",
+                "description": {
+                  "type": "doc",
+                  "version": 1,
+                  "content": []
+                },
+                "project": {
+                  "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+                  "id": "{{id:1}}",
+                  "key": "SCRUM",
+                  "name": "My Software Team",
+                  "projectTypeKey": "software",
+                  "simplified": true,
+                  "avatarUrls": {
+                    "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+                    "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+                    "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+                    "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+                  }
+                },
+                "customfield_10020": [
+                  {
+                    "id": 2,
+                    "name": "SCRUM Sprint 0",
+                    "state": "active",
+                    "boardId": 1,
+                    "startDate": "2026-11-30T16:33:50.701Z",
+                    "endDate": "2026-12-14T16:33:50.701Z"
+                  }
+                ],
+                "priority": null,
+                "timetracking": {},
+                "labels": [],
+                "duedate": "2026-12-10",
+                "assignee": null,
+                "updated": "{{time:6}}",
+                "status": {
+                  "self": "{{baseUrl}}/rest/api/3/status/3",
+                  "description": "This work item is being actively worked on at the moment by the assignee.",
+                  "iconUrl": "{{baseUrl}}/images/icons/statuses/inprogress.png",
+                  "name": "In Progress",
+                  "id": "3",
+                  "statusCategory": {
+                    "self": "{{baseUrl}}/rest/api/3/statuscategory/4",
+                    "id": 4,
+                    "key": "indeterminate",
+                    "colorName": "yellow",
+                    "name": "In Progress"
+                  }
+                }
+              }
+            },
+            {
+              "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+              "id": "{{id:4}}",
+              "self": "{{baseUrl}}/rest/api/3/issue/{{id:4}}",
+              "key": "SCRUM-{{issue:4}}",
+              "fields": {
+                "summary": "Subtask 2.1",
+                "issuetype": {
+                  "self": "{{baseUrl}}/rest/api/3/issuetype/{{id:3}}",
+                  "id": "{{id:3}}",
+                  "description": "Subtasks track small pieces of work that are part of a larger task.",
+                  "iconUrl": "{{baseUrl}}/rest/api/2/universal_avatar/view/type/issuetype/avatar/10316?size=medium",
+                  "name": "Subtask",
+                  "subtask": true,
+                  "avatarId": 10316,
+                  "entityId": "e4745412-0b89-4dd0-a24c-d0a3f98ca059",
+                  "hierarchyLevel": -1
+                },
+                "created": "{{time:4}}",
+                "description": {
+                  "type": "doc",
+                  "version": 1,
+                  "content": []
+                },
+                "project": {
+                  "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+                  "id": "{{id:1}}",
+                  "key": "SCRUM",
+                  "name": "My Software Team",
+                  "projectTypeKey": "software",
+                  "simplified": true,
+                  "avatarUrls": {
+                    "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+                    "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+                    "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+                    "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+                  }
+                },
+                "customfield_10020": null,
+                "priority": null,
+                "timetracking": {},
+                "labels": [],
+                "duedate": null,
+                "assignee": null,
+                "updated": "{{time:5}}",
+                "status": {
+                  "self": "{{baseUrl}}/rest/api/3/status/{{id:1}}",
+                  "description": "",
+                  "iconUrl": "{{baseUrl}}/images/icons/statuses/generic.png",
+                  "name": "To Do",
+                  "id": "{{id:1}}",
+                  "statusCategory": {
+                    "self": "{{baseUrl}}/rest/api/3/statuscategory/2",
+                    "id": 2,
+                    "key": "new",
+                    "colorName": "blue-gray",
+                    "name": "To Do"
+                  }
+                }
+              }
+            }
+          ],
+          "isLast": true
+        }
+      }
+    }
+  ]
+}

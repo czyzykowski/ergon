@@ -1,5 +1,6 @@
 import { type ProjectLinks, renderAdf } from "../adf.ts";
 import type { BoardConfiguration } from "../board_order.ts";
+import type { JsonField } from "../json_fields.ts";
 import { type JiraIssueLink, renderLinks } from "../links.ts";
 import type {
   AssigneeField,
@@ -32,7 +33,6 @@ const SEARCH_FIELDS = [
   "timetracking",
   "priority",
   "duedate",
-  "customfield_10008",
 ];
 
 /**
@@ -70,7 +70,6 @@ export interface JiraIssueFields {
     timeSpentSeconds?: number;
     originalEstimateSeconds?: number;
   };
-  "customfield_10008"?: Array<{ key: string; fields?: { summary?: string } }>;
   priority?: { name?: string } | null;
   duedate?: string | null;
   issuelinks?: JiraIssueLink[];
@@ -878,7 +877,6 @@ export function mapIssue(
 ): JiraIssue {
   const fields = issue.fields ?? {} as JiraIssueFields;
   const raw = fields as unknown as Record<string, unknown>;
-  const epic = fields.customfield_10008?.[0];
   const description = renderAdf(fields.description, links);
   const fieldIds = projects[fields.project?.key ?? ""]?.fields;
 
@@ -894,12 +892,10 @@ export function mapIssue(
     statusCategory: fields.status?.statusCategory?.key ?? "",
     issueType: fields.issuetype?.name ?? "",
     projectKey: fields.project?.key ?? "",
-    parentKey: fields.parent?.key,
-    parentSummary: fields.parent?.fields.summary,
+    parentKey: fields.parent?.key ?? null,
+    parentSummary: fields.parent?.fields.summary ?? null,
     assignee: fields.assignee?.displayName ?? null,
     labels: fields.labels ?? [],
-    epicKey: epic?.key,
-    epicSummary: epic?.fields?.summary,
     created: fields.created ?? "",
     updated: fields.updated ?? "",
     timeSpentSeconds: fields.timetracking?.timeSpentSeconds ?? null,
@@ -932,6 +928,139 @@ export function mapIssue(
 
   return mapped;
 }
+
+const GET_ONLY = "get only (Absent from ls and search).";
+
+export const ISSUE_JSON_FIELDS: readonly JsonField[] = [
+  { key: "id", type: "string", meaning: "Jira's own id." },
+  { key: "key", type: "string" },
+  { key: "summary", type: "string" },
+  {
+    key: "description",
+    type: "string|null",
+    meaning: "The Description as markdown; null when the issue has none.",
+  },
+  {
+    key: "descriptionDegraded",
+    type: "string[]",
+    meaning: "Node types whose structure the Description lost being read out.",
+  },
+  { key: "status", type: "string" },
+  {
+    key: "statusCategory",
+    type: "string",
+    meaning: "`new`, `indeterminate` or `done`.",
+  },
+  { key: "issueType", type: "string" },
+  { key: "projectKey", type: "string" },
+  {
+    key: "parentKey",
+    type: "string|null",
+    meaning: "The Parent's key, Epic or not; null when it has no Parent.",
+  },
+  {
+    key: "parentSummary",
+    type: "string|null",
+    meaning: "The Parent's summary; null when it has no Parent.",
+  },
+  {
+    key: "assignee",
+    type: "string|null",
+    meaning: "The Assignee's display name; null when unassigned.",
+  },
+  { key: "labels", type: "string[]" },
+  { key: "created", type: "string", meaning: "Jira's own timestamp." },
+  { key: "updated", type: "string", meaning: "Jira's own timestamp." },
+  {
+    key: "timeSpentSeconds",
+    type: "number|null",
+    meaning: "Logged time; null when Jira reports none.",
+  },
+  {
+    key: "originalEstimateSeconds",
+    type: "number|null",
+    meaning: "null when the issue has no estimate.",
+  },
+  { key: "priority", type: "string|null", meaning: "The Priority name." },
+  { key: "dueDate", type: "string|null", meaning: "YYYY-MM-DD." },
+  {
+    key: "reporter",
+    type: "string|null",
+    meaning: "The Reporter's display name; null when Jira reports none.",
+    absent:
+      `${GET_ONLY} Absent from get when profile visibility hides the name.`,
+  },
+  {
+    key: "links",
+    type: "Link[]",
+    absent: GET_ONLY,
+    fields: [
+      {
+        key: "id",
+        type: "string",
+        meaning: "Jira's id for the Link itself, for removing it by hand.",
+      },
+      {
+        key: "phrase",
+        type: "string",
+        meaning: "How the Link reads from this issue.",
+      },
+      { key: "key", type: "string" },
+      { key: "summary", type: "string" },
+      { key: "status", type: "string" },
+    ],
+  },
+  {
+    key: "sprints",
+    type: "Sprint[]",
+    meaning: "Every Sprint the issue was in, in the board's order.",
+    absent: "Absent if the project has no sprint field id.",
+    fields: [
+      { key: "name", type: "string" },
+      {
+        key: "state",
+        type: "string",
+        meaning: "`active`, `closed` or `future`.",
+      },
+    ],
+  },
+  {
+    key: "clientSow",
+    type: "string|null",
+    meaning: "The Client SOW's display value.",
+    absent: "Absent if the project has no Client SOW field id.",
+  },
+  {
+    key: "statusSince",
+    type: "string",
+    meaning:
+      "When the issue entered its status (its last Transition, or created), UTC.",
+    absent: `${GET_ONLY} Absent from get when the changelog could not be read.`,
+  },
+  {
+    key: "children",
+    type: "Child[]",
+    meaning: "Every direct Child, Done ones included.",
+    absent:
+      `${GET_ONLY} Absent from get when the Children could not be searched.`,
+    fields: [
+      { key: "key", type: "string" },
+      { key: "summary", type: "string" },
+      { key: "issueType", type: "string" },
+      { key: "status", type: "string" },
+      {
+        key: "statusCategory",
+        type: "string",
+        meaning: "`new`, `indeterminate` or `done`.",
+      },
+      {
+        key: "assignee",
+        type: "string|null",
+        meaning: "null when unassigned.",
+      },
+    ],
+  },
+];
 
 /** An issue as it appears in its Parent's list of Children. */
 export function childOf(issue: JiraIssue): IssueChild {
@@ -1096,22 +1225,77 @@ export function mapComment(
     bodyDegraded: body.degraded,
     created: comment.created ?? "",
     updated: comment.updated ?? "",
+    visibility: comment.visibility?.type && comment.visibility.value
+      ? { type: comment.visibility.type, value: comment.visibility.value }
+      : null,
   };
 
   // Absent rather than empty, so a hidden author never reads as a real one.
   const author = comment.author?.displayName;
   if (author) mapped.author = author;
 
-  // Absent rather than null when unrestricted, which is the normal case.
-  if (comment.visibility?.type && comment.visibility.value) {
-    mapped.visibility = {
-      type: comment.visibility.type,
-      value: comment.visibility.value,
-    };
-  }
-
   return mapped;
 }
+
+export const COMMENT_JSON_FIELDS: readonly JsonField[] = [
+  {
+    key: "id",
+    type: "string",
+    meaning: "Jira's own id, and the only handle for editing the Comment.",
+  },
+  { key: "body", type: "string", meaning: "The body as markdown." },
+  {
+    key: "bodyDegraded",
+    type: "string[]",
+    meaning:
+      "Node and mark types whose structure the body lost being read out.",
+  },
+  { key: "created", type: "string", meaning: "Jira's own timestamp." },
+  { key: "updated", type: "string", meaning: "Jira's own timestamp." },
+  {
+    key: "visibility",
+    type: "Visibility|null",
+    meaning: "Who the Comment is restricted to; null when unrestricted.",
+    fields: [
+      { key: "type", type: "string", meaning: "`role` or `group`." },
+      { key: "value", type: "string", meaning: "The role or group name." },
+    ],
+  },
+  {
+    key: "author",
+    type: "string",
+    meaning: "The author's display name.",
+    absent: "Absent when profile visibility hides it.",
+  },
+];
+
+export const ATTACHMENT_JSON_FIELDS: readonly JsonField[] = [
+  {
+    key: "id",
+    type: "string",
+    meaning: "Jira's own id; it names the same bytes for as long as it exists.",
+  },
+  {
+    key: "filename",
+    type: "string",
+    meaning: "Jira's filename, unsanitized. Not unique on an issue.",
+  },
+  { key: "mimeType", type: "string" },
+  { key: "size", type: "number", meaning: "In bytes." },
+  { key: "created", type: "string", meaning: "Jira's own timestamp." },
+  {
+    key: "author",
+    type: "string",
+    meaning: "The author's display name.",
+    absent: "Absent when profile visibility hides it.",
+  },
+  {
+    key: "path",
+    type: "string",
+    meaning: "Where --download wrote the file, absolute.",
+    absent: "Absent unless --download wrote the file in this run.",
+  },
+];
 
 /**
  * An Attachment as ergon hands it out, and the `ergon attachments --json`

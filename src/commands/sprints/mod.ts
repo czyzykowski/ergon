@@ -2,9 +2,11 @@ import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
 import { loadConfig, requireDeclaredProject } from "../../config.ts";
 import { localDay } from "../../dates.ts";
+import { withJsonFields } from "../../json_help.ts";
 import {
   boardLabel,
   listOpenSprints,
+  OPEN_SPRINT_JSON_FIELDS,
   type OpenSprint,
   scrumBoards,
 } from "../../sprint.ts";
@@ -20,6 +22,9 @@ export function registerSprintsCommand(program: Command): void {
       "List a project's open sprints — active, then upcoming — with the ids --sprint accepts.",
     )
     .option("--json", "Output raw JSON")
+    .help(
+      withJsonFields({ kind: "list", fields: OPEN_SPRINT_JSON_FIELDS }),
+    )
     .action(async (options: SprintsOptions, projectKey: string) => {
       const config = await loadConfig();
       requireDeclaredProject(config.defaults?.projects, projectKey);

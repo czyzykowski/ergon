@@ -250,6 +250,16 @@ Deno.test("get-issue replays to the output it was recorded with", async () => {
   });
 });
 
+Deno.test("get-issue-with-parent replays, naming the Epic it hangs from", async () => {
+  const scenario = await loadScenario("get-issue-with-parent");
+
+  assertEquals(await replayErgon("get-issue-with-parent"), {
+    code: scenario.code,
+    stdout: scenario.stdout,
+    stderr: scenario.stderr,
+  });
+});
+
 Deno.test("comment-links-a-key replays, sending the key as a link to the site", async () => {
   const scenario = await loadScenario("comment-links-a-key");
 

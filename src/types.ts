@@ -105,8 +105,8 @@ export interface JiraIssue {
   statusCategory: string;
   issueType: string;
   projectKey: string;
-  parentKey?: string;
-  parentSummary?: string;
+  parentKey: string | null;
+  parentSummary: string | null;
   assignee: string | null;
   /**
    * The Reporter's display name, or null when Jira reports none. Absent from a
@@ -114,8 +114,6 @@ export interface JiraIssue {
    */
   reporter?: string | null;
   labels: string[];
-  epicKey?: string;
-  epicSummary?: string;
   created: string;
   updated: string;
   /**
@@ -184,8 +182,7 @@ export interface JiraComment {
   bodyDegraded: string[];
   created: string;
   updated: string;
-  /** Present only when the Comment carries a restriction. */
-  visibility?: CommentVisibility;
+  visibility: CommentVisibility | null;
 }
 
 /** A record of time spent on an issue, as ergon hands it out. */

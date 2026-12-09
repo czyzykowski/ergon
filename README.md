@@ -13,6 +13,11 @@ CLI for Jira workflows.
 ## Usage
 
 - `ergon --help`
+- Every command with `--json` lists its fields at the end of its `--help`. A
+  listed key is always present: `null` (or `[]` for a list) when Jira had
+  nothing, and missing only where the list says it may be Absent. Issue records
+  no longer carry `epicKey` or `epicSummary`; an Epic is the Parent, in
+  `parentKey` and `parentSummary`.
 - When prompted for Epic, choose `None` to skip.
 - Client SOW prompt defaults to last selected value.
 - Labels prompt uses Jira labels with search and checkboxes.
@@ -579,8 +584,8 @@ ergon comments PCK-12 --json
 - Every page is fetched, so the thread is never a partial history.
 - `--json` returns the comments as an array, each carrying `id`, `author`,
   `body`, `bodyDegraded`, and Jira's own `created`/`updated` timestamps.
-  `visibility` is present only on a restricted comment, and `author` is Absent
-  when Jira hides it.
+  `visibility` is `null` on an unrestricted comment, and `author` is Absent when
+  Jira hides it.
 
 ### Listing and downloading attachments
 

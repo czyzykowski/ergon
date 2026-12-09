@@ -79,6 +79,7 @@ Deno.test("a plain comment maps to its text with nothing degraded", () => {
     bodyDegraded: [],
     created: "2026-08-14T11:04:31.000+0100",
     updated: "2026-08-14T11:04:31.000+0100",
+    visibility: null,
   });
 });
 
@@ -99,8 +100,11 @@ Deno.test("a restriction survives the mapping verbatim", () => {
   });
 });
 
-Deno.test("an unrestricted comment has no visibility key at all", () => {
-  assertEquals("visibility" in mapComment(PLAIN), false);
+Deno.test("an unrestricted comment carries a null visibility in its JSON", () => {
+  const json = JSON.parse(JSON.stringify(mapComment(PLAIN)));
+
+  assertEquals("visibility" in json, true);
+  assertEquals(json.visibility, null);
 });
 
 Deno.test("timestamps are Jira's own strings, unparsed", () => {

@@ -1,7 +1,8 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { JiraClient } from "../../api/jira.ts";
+import { COMMENT_JSON_FIELDS, JiraClient } from "../../api/jira.ts";
 import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig } from "../../config.ts";
+import { withJsonFields } from "../../json_help.ts";
 import { loadState } from "../../state.ts";
 import { timestamp } from "../../timestamp.ts";
 import type { JiraComment } from "../../types.ts";
@@ -15,6 +16,7 @@ export function registerCommentsCommand(program: Command): void {
     .command("comments [issueKey:string]")
     .description("Read an issue's comments.")
     .option("--json", "Output raw JSON")
+    .help(withJsonFields({ kind: "list", fields: COMMENT_JSON_FIELDS }))
     .action(async (options: CommentsOptions, issueKey?: string) => {
       const config = await loadConfig();
       const state = await loadState();

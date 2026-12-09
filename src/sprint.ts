@@ -9,6 +9,7 @@
 
 import type { JiraBoard, JiraSprint } from "./api/jira.ts";
 import { isNoneValue } from "./flags.ts";
+import type { JsonField } from "./json_fields.ts";
 
 /** Enough of a board to choose between boards and name the one chosen. */
 export interface BoardRef {
@@ -39,6 +40,31 @@ export interface OpenSprint {
   /** The boards showing it, in the order the project's boards were listed. */
   boards: { id: number; name: string }[];
 }
+
+export const OPEN_SPRINT_JSON_FIELDS: readonly JsonField[] = [
+  { key: "id", type: "number", meaning: "What --sprint accepts." },
+  { key: "name", type: "string" },
+  { key: "state", type: "string", meaning: "`active` or `future`." },
+  {
+    key: "startDate",
+    type: "string|null",
+    meaning: "An ISO instant; null when Jira has no date.",
+  },
+  {
+    key: "endDate",
+    type: "string|null",
+    meaning: "An ISO instant; null when Jira has no date.",
+  },
+  {
+    key: "boards",
+    type: "Board[]",
+    meaning: "The boards showing it.",
+    fields: [
+      { key: "id", type: "number" },
+      { key: "name", type: "string" },
+    ],
+  },
+];
 
 /**
  * Where a caller stuck on `--sprint` can see what it accepts. Until a future
