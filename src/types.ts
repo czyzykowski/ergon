@@ -114,8 +114,6 @@ export interface JiraIssue {
    */
   reporter?: string | null;
   labels: string[];
-  epicKey?: string;
-  epicSummary?: string;
   created: string;
   updated: string;
   /**

@@ -32,7 +32,6 @@ const SEARCH_FIELDS = [
   "timetracking",
   "priority",
   "duedate",
-  "customfield_10008",
 ];
 
 /**
@@ -70,7 +69,6 @@ export interface JiraIssueFields {
     timeSpentSeconds?: number;
     originalEstimateSeconds?: number;
   };
-  "customfield_10008"?: Array<{ key: string; fields?: { summary?: string } }>;
   priority?: { name?: string } | null;
   duedate?: string | null;
   issuelinks?: JiraIssueLink[];
@@ -878,7 +876,6 @@ export function mapIssue(
 ): JiraIssue {
   const fields = issue.fields ?? {} as JiraIssueFields;
   const raw = fields as unknown as Record<string, unknown>;
-  const epic = fields.customfield_10008?.[0];
   const description = renderAdf(fields.description, links);
   const fieldIds = projects[fields.project?.key ?? ""]?.fields;
 
@@ -898,8 +895,6 @@ export function mapIssue(
     parentSummary: fields.parent?.fields.summary ?? null,
     assignee: fields.assignee?.displayName ?? null,
     labels: fields.labels ?? [],
-    epicKey: epic?.key,
-    epicSummary: epic?.fields?.summary,
     created: fields.created ?? "",
     updated: fields.updated ?? "",
     timeSpentSeconds: fields.timetracking?.timeSpentSeconds ?? null,

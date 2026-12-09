@@ -44,9 +44,6 @@ export function renderIssue(issue: JiraIssue): string {
     `  project:  ${issue.projectKey}`,
   ];
 
-  if (issue.epicKey) {
-    lines.push(`  epic:     ${issue.epicKey} ${issue.epicSummary ?? ""}`);
-  }
   if (issue.parentKey) {
     lines.push(`  parent:   ${issue.parentKey} ${issue.parentSummary ?? ""}`);
   }

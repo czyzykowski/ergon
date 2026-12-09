@@ -40,7 +40,7 @@
               "entityId": "91895557-88a1-4753-aaff-549cb79e897b",
               "hierarchyLevel": 0
             },
-            "timespent": null,
+            "timespent": 0,
             "project": {
               "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
               "id": "{{id:1}}",
@@ -56,7 +56,7 @@
               }
             },
             "fixVersions": [],
-            "aggregatetimespent": null,
+            "aggregatetimespent": 0,
             "statusCategory": {
               "self": "{{baseUrl}}/rest/api/3/statuscategory/2",
               "id": 2,
@@ -97,7 +97,7 @@
             "customfield_10016": null,
             "customfield_10017": null,
             "customfield_10019": "0|hzzzzz:",
-            "timeestimate": null,
+            "timeestimate": 0,
             "aggregatetimeoriginalestimate": null,
             "versions": [],
             "issuelinks": [],
@@ -124,11 +124,16 @@
               "version": 1,
               "content": []
             },
-            "timetracking": {},
+            "timetracking": {
+              "remainingEstimate": "0m",
+              "timeSpent": "0m",
+              "remainingEstimateSeconds": 0,
+              "timeSpentSeconds": 0
+            },
             "customfield_10015": null,
             "security": null,
             "attachment": [],
-            "aggregatetimeestimate": null,
+            "aggregatetimeestimate": 0,
             "summary": "Task 1",
             "creator": {
               "self": "{{baseUrl}}/rest/api/3/user?accountId={{account:1}}",
@@ -277,7 +282,6 @@
             "timetracking",
             "priority",
             "duedate",
-            "customfield_10008",
             "customfield_10020"
           ]
         }
