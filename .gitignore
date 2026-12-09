@@ -9,3 +9,6 @@ node_modules/
 reports/
 specs/
 !CLAUDE.md
+!.claude/
+.claude/*
+!.claude/skills/
