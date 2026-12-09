@@ -250,6 +250,16 @@ Deno.test("get-issue replays to the output it was recorded with", async () => {
   });
 });
 
+Deno.test("comment-links-a-key replays, sending the key as a link to the site", async () => {
+  const scenario = await loadScenario("comment-links-a-key");
+
+  assertEquals(await replayErgon("comment-links-a-key"), {
+    code: scenario.code,
+    stdout: scenario.stdout,
+    stderr: scenario.stderr,
+  });
+});
+
 const ISSUE = "/rest/api/3/issue/SCRUM-1";
 
 async function issueOnly(): Promise<Scenario> {

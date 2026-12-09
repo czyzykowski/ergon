@@ -1,10 +1,13 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient } from "../../api/jira.ts";
+import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { parseAssignee } from "../../flags.ts";
 import { isInteractive } from "../../interactive.ts";
+import { toLinkedAdf } from "../../project_keys.ts";
 import { loadState, saveState } from "../../state.ts";
-import { readRichText } from "../../text_source.ts";
+import { omitIfBlank, readRichText } from "../../text_source.ts";
+import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
 import { fileNewIssue } from "./issue.ts";
 import { cliffyPrompter, nonInteractivePrompter } from "./prompter.ts";
 
@@ -16,6 +19,7 @@ export interface NewOptions {
   summary?: string;
   description?: string;
   descriptionFile?: string;
+  allow?: SuspectRule[];
   clientSow?: string;
   labels?: string;
   sprint?: string;
@@ -47,6 +51,8 @@ export function registerNewCommand(program: Command): void {
       "--description-file <descriptionFile:string>",
       "Read the issue description from this file, or from stdin for '-'",
     )
+    .type("rule", SUSPECT_RULE_TYPE)
+    .option("--allow <rule:rule>", ALLOW_HELP, { collect: true })
     .option("--client-sow <clientSow:string>", "Client SOW")
     .option(
       "--labels <labels:string>",
@@ -73,19 +79,26 @@ export function registerNewCommand(program: Command): void {
       // Settled and read before the first prompt and the first Jira call: a
       // typo'd path, an empty file or a construct ergon cannot write costs an
       // error rather than six answered prompts and two round-trips.
-      const description = await readRichText({
+      const draft = await readRichText({
         inline: options.description,
         file: options.descriptionFile,
         flag: "--description",
         fileFlag: "--description-file",
         subject: "Description",
         interactive,
+        allow: new Set(options.allow),
       });
 
       // Refused here for the same reason as a bad Description source.
       const assignee = options.assignee === undefined
         ? undefined
         : parseAssignee(options.assignee);
+
+      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const text = omitIfBlank(draft?.text);
+      const description = text === undefined
+        ? undefined
+        : await toLinkedAdf(text, jira);
 
       const { issue, state: next } = await fileNewIssue({
         project: options.project,
@@ -103,7 +116,7 @@ export function registerNewCommand(program: Command): void {
         state,
         interactive,
         prompter: interactive ? cliffyPrompter : nonInteractivePrompter,
-        jira: new JiraClient(config.jira, config.defaults?.projects),
+        jira,
         useCache: usesCache(options),
       });
 

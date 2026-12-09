@@ -39,7 +39,7 @@ export async function spawnErgon(
     args: ["run", ...PERMISSIONS_OF_THE_INSTALLED_BINARY, MAIN, ...args],
     clearEnv: true,
     env,
-    stdin: input === undefined ? "inherit" : "piped",
+    stdin: input === undefined ? "null" : "piped",
     stdout: "piped",
     stderr: "piped",
   }).spawn();

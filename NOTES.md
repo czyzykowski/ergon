@@ -37,7 +37,11 @@ Seven specs in `specs/` (local working material), in any order that keeps every
       Cloud keeps a Worklog's `started` to the second: an Interval started at
       `:37` was posted, and its retried `stop` found that Worklog and posted
       nothing.
-- [ ] `check-bodies.md`
+- [x] `check-bodies.md`. Built the project-key cache that
+      `arguments-and-results.md` shares. A live comment on the free site
+      (2026-12-08) confirmed Jira renders an autolinked key as a link
+      (`<a href=".../browse/SCRUM-2">`), and `ergon comments` read it back bare
+      once `ergon check` had cached the project list.
 - [ ] `json-contract.md`. After: replay server.
 - [ ] `one-interface.md`. After: `local-timers.md`, `json-contract.md`.
 - [ ] The rest of `partial-failures.md`. After: replay server,
@@ -80,6 +84,11 @@ link to `specs/`.
 - `ergon log` without `--date` takes today from `toISOString()`, the UTC date,
   so just after local midnight it logs to yesterday. `stop --at` uses the local
   date.
+- A write refused on the editor path loses the buffer: the temp file is removed
+  when the editor closes, before the check runs.
+- `ergon comment --json`, on the run that first fetches the project list, prints
+  the new comment's key links explicitly: the client renders with the cache it
+  read at the start of the run.
 - The standup skill's In Progress rule should read "`statusSince` 7+ days and no
   comment, commit or PR in that window": `statusSince` measures time in status,
   not activity.
@@ -290,9 +299,40 @@ inverse over the Expressible set.
 - A Worklog carries `descriptionDegraded`, like an issue and a Comment: the
   `unlog` receipt is what a re-log is typed from (ADR 0011).
 - `readRichText(flags, readStdin?)` in `src/text_source.ts` is the one call that
-  plans the Source, reads it and checks it is Expressible. A cliffy prompt on a
+  plans the Source, reads it and checks it, returning a `Draft` (text plus the
+  label a Finding names it by). A non-Replacement is checked whole there; a
+  Replacement only for what is not Expressible, and `assertReplaceable` checks
+  its Suspect matches once the current content is fetched. A cliffy prompt on a
   piped stdin hangs rather than failing, so a run without a terminal is
   Non-interactive (ADR 0014, `isInteractive`).
+- `src/check.ts` holds the Findings. `checkDraft` runs the same conversion walk
+  as `toAdf`, which records every refusal at its mdast node instead of throwing
+  on the first, plus a registry of Suspect detectors. `waiveExisting` is
+  separate from it because "no current content" and "empty current content"
+  waive the same nothing, and one function with an optional current left a
+  branch no test could tell apart.
+- Wiki markup is matched on a block's text runs joined together (so `{{**x**}}`
+  is caught), with code spans joined as U+FFFC so they break a match. A position
+  maps a run's value back to the source past escapes and container prefixes; an
+  entity reference (`&amp;`) before a match still shifts its column.
+- A soft wrap is a space (CommonMark), whether it was `\n`, `\r\n` or `\r`:
+  mdast keeps the line ending in the text value.
+- A `~` is escaped only when strikethrough could form in its paragraph, judged
+  by micromark's own rule (`_open`/`_close` in
+  `micromark-extension-gfm-strikethrough`) on every run of one or two tildes,
+  with node edges counted as unknown; any struck text in the paragraph escapes
+  every tilde. A run of three or more at a line start is a fence, so every tilde
+  in it is escaped: micromark lets a run after one escaped tilde open
+  strikethrough again.
+- Autolinking is an ADF pass (`linkKeys`) over text with no link or code mark,
+  outside code blocks. The same pass runs on the original in `canReplace`, so a
+  bare key written in the Jira UI, which ergon would now link, does not block a
+  Replacement. Readback (`unlinkKeys`) writes a key link bare only when the bare
+  key would be linked again: not when a neighbouring word character would join
+  it.
+- The project-key cache is `~/.config/ergon/cache/project-keys.json`, next to
+  the config. `GET /rest/api/3/project` answered the free site's projects as one
+  unpaginated array; ergon reads only each `key`.
 - `src/editor.ts` holds the `$EDITOR` buffer `edit` and `comment` share.
 
 ### Files
@@ -379,6 +419,12 @@ StrykerJS 10 under Deno, through its command runner (ADR 0020).
   `super(…)` call is still mutated.
 - Killing `deno task mutate` at the hook's limit leaves `.stryker-tmp/` behind,
   which `mutate:diff` then removes.
+- A spawned test ergon gets an empty stdin, not the runner's. A mutant that made
+  it read stdin used to hang until Stryker's timeout, which `mutate:diff`
+  reports as a failure; now it fails at once and counts as killed.
+- An index loop or a `while` condition turns into an infinite loop under
+  mutation, which reports as a Timeout. Write such a walk as a `reduce` or a
+  regex search.
 
 ### Replay server
 
@@ -412,6 +458,9 @@ ADR 0018's replay server and recorder, in `tests/replay/`.
 - Replays run ergon with `TZ=UTC`, so a local day prints the same everywhere. A
   command whose requests carry today's date, such as `log` with no date, cannot
   replay until its test can fix the date.
+- The recorder replaces its own proxy URL with the site's in a request body
+  before forwarding and recording it, since ergon now writes its base URL into
+  an autolinked key's `href`.
 - A truncation errors its stream one macrotask after enqueuing half the body.
   Erroring in the same turn aborts the connection before Deno.serve writes the
   status, and fetch sees a drop.

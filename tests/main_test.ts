@@ -1,8 +1,14 @@
-import { assert, assertEquals } from "testing/asserts.ts";
+import { assert, assertEquals, assertStringIncludes } from "testing/asserts.ts";
 import { join } from "path/mod.ts";
 import { listIntervals, resolveLedgerPath } from "../src/ledger.ts";
+import { projectKeys } from "../src/project_keys.ts";
 import { saveState } from "../src/state.ts";
-import { type Run, spawnErgon, withTestHome } from "./run_ergon.ts";
+import {
+  type Run,
+  spawnErgon,
+  UNREACHABLE_JIRA,
+  withTestHome,
+} from "./run_ergon.ts";
 
 /**
  * ergon as a script would see it: output captured, not a terminal, and
@@ -355,7 +361,7 @@ Deno.test("stop of a key that is not running says so and succeeds", async () => 
 
 Deno.test("a keyless stop without a terminal refuses and lists what is running", async () => {
   await withTestHome(async (env) => {
-    await writeInterval(env.HOME ?? "", "PCK-1", "2026-12-07T08:14:00.000Z");
+    await writeInterval(env.HOME ?? "", "PCK-1", new Date().toISOString());
 
     const run = await runErgonWith({ ...env, ...WARSAW }, "stop");
 
@@ -468,5 +474,235 @@ Deno.test("an unreadable Ledger is a warning, not a failure", async () => {
     } finally {
       await Deno.chmod(resolveLedgerPath(env.HOME ?? ""), 0o700);
     }
+  });
+});
+
+const REFUSED = "Nothing was written. Fix the draft, checking it with " +
+  "`ergon check`, or pass --allow <rule> for a Suspect match you meant.";
+
+const TMP_PATH = 'local-path: local path "/tmp/x"; a teammate can\'t open ' +
+  "it. Link the file on GitHub, or quote what matters";
+
+async function withDraft<T>(
+  text: string,
+  run: (path: string) => Promise<T>,
+): Promise<T> {
+  const path = await Deno.makeTempFile({ suffix: ".md" });
+
+  try {
+    await Deno.writeTextFile(path, text);
+    return await run(path);
+  } finally {
+    await Deno.remove(path);
+  }
+}
+
+Deno.test("check prints nothing and exits 0 for a clean draft", async () => {
+  await withTestHome(async (env) => {
+    await withDraft("A `{{var}}` in code.\n", async (path) => {
+      assertEquals(await runErgonWith(env, "check", path), {
+        code: 0,
+        stdout: "",
+        stderr: "",
+      });
+    });
+  });
+});
+
+Deno.test("check prints each Finding to stdout and exits 1", async () => {
+  await withTestHome(async (env) => {
+    await withDraft("h3. Plan\n\nsee /tmp/x\n", async (path) => {
+      assertEquals(await runErgonWith(env, "check", path), {
+        code: 1,
+        stdout: `${path}:1:1: wiki: Jira wiki heading "h3."; write "###"\n` +
+          `${path}:3:5: ${TMP_PATH}\n`,
+        stderr: "",
+      });
+    });
+  });
+});
+
+Deno.test("check reads stdin for -, and --allow waives as a write does", async () => {
+  await withTestHome(async (env) => {
+    assertEquals(await runErgonPiping(env, "see /tmp/x\n", "check", "-"), {
+      code: 1,
+      stdout: `-:1:5: ${TMP_PATH}\n`,
+      stderr: "",
+    });
+    assertEquals(
+      await runErgonPiping(
+        env,
+        "see /tmp/x\n",
+        "check",
+        "-",
+        "--allow",
+        "local-path",
+      ),
+      { code: 0, stdout: "", stderr: "" },
+    );
+  });
+});
+
+Deno.test("check exits 2 when it cannot run, so a caller can tell", async () => {
+  await withTestHome(async (env) => {
+    assertEquals(await runErgonWith(env, "check", "/nope/draft.md"), {
+      code: 2,
+      stdout: "",
+      stderr: "No such file: /nope/draft.md\n",
+    });
+    assertEquals(
+      await runErgonWith(env, "check", "/nope/draft.md", "--allow", "paths"),
+      {
+        code: 2,
+        stdout: "",
+        stderr: 'Option "--allow" must be of type "rule", but got "paths". ' +
+          'Expected values: "wiki", "table", "local-path"\n',
+      },
+    );
+    assertEquals((await runErgonWith(env, "check")).code, 2);
+  });
+});
+
+Deno.test("a write refuses a Suspect draft before calling Jira", async () => {
+  await withTestHome(async (env) => {
+    for (
+      const args of [
+        ["comment", "PCK-1", "--body", "see /tmp/x"],
+        ["log", "PCK-1", "30m", "--description", "see /tmp/x"],
+        [
+          "new",
+          "A summary",
+          "--project",
+          "PCK",
+          "--parent",
+          "PCK-1",
+          "--description",
+          "see /tmp/x",
+        ],
+      ]
+    ) {
+      const flag = args.includes("--body") ? "--body" : "--description";
+
+      assertEquals(await runErgonWith(env, ...args), {
+        code: 1,
+        stdout: "",
+        stderr: `${flag}:1:5: ${TMP_PATH}\n${REFUSED}\n`,
+      }, args.join(" "));
+    }
+  });
+});
+
+Deno.test("--allow lets a write through to Jira, and names only known rules", async () => {
+  await withTestHome(async (env) => {
+    const waived = await runErgonWith(
+      env,
+      "comment",
+      "PCK-1",
+      "--body",
+      "see /tmp/x",
+      "--allow",
+      "local-path",
+    );
+
+    assertEquals(waived.code, 1);
+    assert(!waived.stderr.includes("Nothing was written"), waived.stderr);
+
+    assertEquals(
+      await runErgonWith(
+        env,
+        "comment",
+        "PCK-1",
+        "--body",
+        "x",
+        "--allow",
+        "y",
+      ),
+      {
+        code: 1,
+        stdout: "",
+        stderr: 'Option "--allow" must be of type "rule", but got "y". ' +
+          'Expected values: "wiki", "table", "local-path"\n',
+      },
+    );
+  });
+});
+
+Deno.test("a Replacement waits for the current content before judging a Suspect match", async () => {
+  await withTestHome(async (env) => {
+    for (
+      const args of [
+        ["edit", "PCK-1", "--description", "see /tmp/x"],
+        ["comment", "PCK-1", "--id", "10001", "--body", "see /tmp/x"],
+      ]
+    ) {
+      const run = await runErgonWith(env, ...args);
+
+      assertEquals(run.code, 1, args.join(" "));
+      assert(!run.stderr.includes("Nothing was written"), run.stderr);
+    }
+
+    assertEquals(
+      await runErgonWith(env, "edit", "PCK-1", "--description", "![a](a.png)"),
+      {
+        code: 1,
+        stdout: "",
+        stderr: "--description:1:1: unexpressible: ergon cannot write an " +
+          "image. Jira addresses an attachment by id, which markdown has no " +
+          `way to name. Rewrite the markdown without it.\n${REFUSED}\n`,
+      },
+    );
+  });
+});
+
+async function cacheProjects(home: string, keys: string[]): Promise<void> {
+  await projectKeys({
+    baseUrl: UNREACHABLE_JIRA,
+    listProjectKeys: () => Promise.resolve(keys),
+  }, home).save(new Set(keys));
+}
+
+Deno.test("check finds a key's project in the cache without asking Jira", async () => {
+  await withTestHome(async (env) => {
+    await cacheProjects(env.HOME ?? "", ["PCK"]);
+
+    await withDraft("Blocks PCK-1.\n", async (path) => {
+      assertEquals(await runErgonWith(env, "check", path), {
+        code: 0,
+        stdout: "",
+        stderr: "",
+      });
+    });
+  });
+});
+
+Deno.test("check exits 2 when a project it must look up cannot be fetched", async () => {
+  await withTestHome(async (env) => {
+    await cacheProjects(env.HOME ?? "", ["PCK"]);
+
+    await withDraft("Blocks QA-1.\n", async (path) => {
+      const run = await runErgonWith(env, "check", path);
+
+      assertEquals(run.code, 2);
+      assertEquals(run.stdout, "");
+      assertStringIncludes(
+        run.stderr,
+        `${UNREACHABLE_JIRA}/rest/api/3/project`,
+      );
+    });
+  });
+});
+
+Deno.test("a write fails when a project it must look up cannot be fetched", async () => {
+  await withTestHome(async (env) => {
+    const run = await runErgonWith(
+      env,
+      "comment",
+      "PCK-1",
+      "--body",
+      "Blocks PCK-2.",
+    );
+
+    assertEquals(run.code, 1);
+    assertStringIncludes(run.stderr, `${UNREACHABLE_JIRA}/rest/api/3/project`);
   });
 });

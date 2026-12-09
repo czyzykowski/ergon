@@ -1,6 +1,7 @@
 import type { Command } from "cliffy/command/mod.ts";
 import { JiraClient, mapIssue } from "../../api/jira.ts";
 import { boardForScope, listInBoardOrder } from "../../board_order.ts";
+import { readProjectKeys } from "../../project_keys.ts";
 import { loadConfig, requireDeclaredProject } from "../../config.ts";
 import { isDate } from "../../dates.ts";
 import type { JiraIssue } from "../../types.ts";
@@ -45,7 +46,11 @@ export function registerLsCommand(program: Command): void {
         requireDeclaredProject(config.defaults?.projects, options.project);
       }
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const issues = await listIssues(jira, options);
 
       if (options.json) {
@@ -82,7 +87,7 @@ async function listIssues(
   });
 
   return ordered.slice(0, options.limit).map((issue) =>
-    mapIssue(issue, jira.projects)
+    mapIssue(issue, jira.projects, jira.links)
   );
 }
 

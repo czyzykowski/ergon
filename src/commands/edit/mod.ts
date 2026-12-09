@@ -1,6 +1,7 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { renderAdf, toAdf } from "../../adf.ts";
+import { renderAdf } from "../../adf.ts";
 import { JiraClient } from "../../api/jira.ts";
+import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { editInBuffer } from "../../editor.ts";
 import { assigneeField } from "../../flags.ts";
@@ -11,9 +12,15 @@ import {
   resolveSprintId,
   type SprintTarget,
 } from "../../sprint.ts";
+import { readProjectKeys, toLinkedAdf } from "../../project_keys.ts";
 import { loadState } from "../../state.ts";
-import { readRichText } from "../../text_source.ts";
+import {
+  assertReplaceable,
+  type Draft,
+  readRichText,
+} from "../../text_source.ts";
 import type { ProjectFieldDefaults } from "../../types.ts";
+import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
 import type { EditOptions } from "./fields.ts";
 import { fieldFlagList, planEdit } from "./fields.ts";
 
@@ -39,10 +46,16 @@ export function registerEditCommand(program: Command): void {
       "'me' to assign the issue to yourself, 'none' to unassign it",
     )
     .option("--force", "Overwrite a description ergon cannot round-trip")
-    .action(async (options: EditOptions, issueKey?: string) => {
+    .type("rule", SUSPECT_RULE_TYPE)
+    .option("--allow <rule:rule>", ALLOW_HELP, { collect: true })
+    .action(async (
+      options: EditOptions & { allow?: SuspectRule[] },
+      issueKey?: string,
+    ) => {
       const config = await loadConfig();
       const state = await loadState();
       const key = issueKey ?? state.lastIssueKey;
+      const allow = new Set(options.allow);
 
       if (!key) {
         throw new Error("Provide an issue key or run from a previous issue.");
@@ -63,9 +76,15 @@ export function registerEditCommand(program: Command): void {
         inline: options.description,
         flag: "--description",
         subject: "Description",
+        allow,
+        replacement: true,
       });
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
 
       // Only what this invocation actually needs: a write that does not touch
       // the Description does not consult it.
@@ -86,34 +105,41 @@ export function registerEditCommand(program: Command): void {
           supplied: options.description !== undefined,
           force: options.force === true,
           flag: "--description",
+          links: jira.links,
         });
       }
 
       const fields: Record<string, unknown> = {};
       const changed: string[] = [];
+      const currentDescription = renderAdf(current.description, jira.links)
+        .text;
 
       if (plan.opensEditor) {
         const edited = await editInBuffer({
           subject: key,
-          current: renderAdf(current.description).text,
+          current: currentDescription,
           missingEditor:
             "Set $EDITOR (or $VISUAL) to edit a description, or pass --description.",
         });
 
         if (edited !== undefined) {
-          fields.description = toAdfField(edited);
+          assertReplaceable(edited, allow, currentDescription);
+          fields.description = await toAdfField(edited.text, jira);
           changed.push("description");
         }
       }
 
       for (const write of plan.writes) {
         switch (write.field) {
-          case "description":
+          case "description": {
             // planEdit writes the Description only when --description was
             // given, and readRichText returns text whenever it was.
-            fields.description = toAdfField(description as string);
+            const draft = description as Draft;
+            assertReplaceable(draft, allow, currentDescription);
+            fields.description = await toAdfField(draft.text, jira);
             changed.push("description");
             break;
+          }
           case "summary":
             fields.summary = write.value;
             changed.push("summary");
@@ -166,8 +192,8 @@ export function registerEditCommand(program: Command): void {
  * an emptied editor buffer gets here empty: a pipe holding nothing is refused
  * when it is read, because naming a Source asserts there is text.
  */
-function toAdfField(text: string): unknown {
-  return text.length === 0 ? null : toAdf(text);
+async function toAdfField(text: string, jira: JiraClient): Promise<unknown> {
+  return text.length === 0 ? null : await toLinkedAdf(text, jira);
 }
 
 function projectKeyOf(project: unknown, issueKey: string): string {

@@ -1,13 +1,22 @@
 import type { Command } from "cliffy/command/mod.ts";
-import { renderAdf, toAdf } from "../../adf.ts";
+import { renderAdf } from "../../adf.ts";
 import { JiraClient } from "../../api/jira.ts";
+import type { SuspectRule } from "../../check.ts";
 import { loadConfig } from "../../config.ts";
 import { editInBuffer } from "../../editor.ts";
 import { isInteractive } from "../../interactive.ts";
 import { assertRewritable } from "../../rewrite.ts";
+import { readProjectKeys, toLinkedAdf } from "../../project_keys.ts";
 import { loadState } from "../../state.ts";
-import { readRichText, refuseBlank } from "../../text_source.ts";
+import {
+  assertReplaceable,
+  assertWritable,
+  type Draft,
+  readRichText,
+  refuseBlank,
+} from "../../text_source.ts";
 import type { JiraComment } from "../../types.ts";
+import { ALLOW_HELP, SUSPECT_RULE_TYPE } from "../check/mod.ts";
 
 const BLANK_COMMENT = "A comment needs a body.";
 
@@ -16,6 +25,7 @@ interface CommentOptions {
   id?: string;
   force?: boolean;
   json?: boolean;
+  allow?: SuspectRule[];
 }
 
 export function registerCommentCommand(program: Command): void {
@@ -28,11 +38,14 @@ export function registerCommentCommand(program: Command): void {
     )
     .option("--id <id:string>", "Edit the comment with this id")
     .option("--force", "Overwrite a comment ergon cannot round-trip")
+    .type("rule", SUSPECT_RULE_TYPE)
+    .option("--allow <rule:rule>", ALLOW_HELP, { collect: true })
     .option("--json", "Output raw JSON")
     .action(async (options: CommentOptions, issueKey?: string) => {
       const config = await loadConfig();
       const state = await loadState();
       const key = issueKey ?? state.lastIssueKey;
+      const allow = new Set(options.allow);
 
       if (!key) {
         throw new Error("Provide an issue key or run from a previous issue.");
@@ -65,14 +78,21 @@ export function registerCommentCommand(program: Command): void {
         inline: options.body,
         flag: "--body",
         subject: "Comment",
+        allow,
+        replacement: options.id !== undefined,
       });
 
-      const jira = new JiraClient(config.jira, config.defaults?.projects);
+      const jira = new JiraClient(
+        config.jira,
+        config.defaults?.projects,
+        await readProjectKeys(),
+      );
       const comment = options.id === undefined
-        ? await addComment(jira, key, body)
+        ? await addComment(jira, key, body, allow)
         : await editComment(jira, key, options.id, {
           body,
           force: options.force === true,
+          allow,
         });
 
       if (comment === undefined) return;
@@ -93,7 +113,8 @@ export function registerCommentCommand(program: Command): void {
 async function addComment(
   jira: JiraClient,
   key: string,
-  supplied: string | undefined,
+  supplied: Draft | undefined,
+  allow: ReadonlySet<SuspectRule>,
 ): Promise<JiraComment | undefined> {
   const body = await resolveBody(supplied, {
     subject: `${key}-comment`,
@@ -107,7 +128,9 @@ async function addComment(
     return undefined;
   }
 
-  return await jira.addComment(key, toAdf(body));
+  assertWritable(body, allow);
+
+  return await jira.addComment(key, await toLinkedAdf(body.text, jira));
 }
 
 /**
@@ -122,7 +145,11 @@ async function editComment(
   jira: JiraClient,
   key: string,
   id: string,
-  supplied: { body: string | undefined; force: boolean },
+  supplied: {
+    body: Draft | undefined;
+    force: boolean;
+    allow: ReadonlySet<SuspectRule>;
+  },
 ): Promise<JiraComment | undefined> {
   const current = await jira.getComment(key, id);
   assertRewritable({
@@ -131,11 +158,13 @@ async function editComment(
     supplied: supplied.body !== undefined,
     force: supplied.force,
     flag: "--body",
+    links: jira.links,
   });
 
+  const currentBody = renderAdf(current.body, jira.links).text;
   const body = await resolveBody(supplied.body, {
     subject: `${key}-comment-${id}`,
-    current: renderAdf(current.body).text,
+    current: currentBody,
     missingEditor:
       "Set $EDITOR (or $VISUAL) to edit a comment, or pass --body.",
   });
@@ -145,10 +174,12 @@ async function editComment(
     return undefined;
   }
 
+  assertReplaceable(body, supplied.allow, currentBody);
+
   return await jira.updateComment({
     issueKey: key,
     commentId: id,
-    body: toAdf(body),
+    body: await toLinkedAdf(body.text, jira),
     visibility: current.visibility,
   });
 }
@@ -165,18 +196,14 @@ async function editComment(
  * returns undefined above, and means "changed my mind".
  */
 async function resolveBody(
-  supplied: string | undefined,
+  supplied: Draft | undefined,
   buffer: { subject: string; current: string; missingEditor: string },
-): Promise<string | undefined> {
-  if (supplied === undefined) {
-    const edited = await editInBuffer(buffer);
+): Promise<Draft | undefined> {
+  const body = supplied ?? await editInBuffer(buffer);
 
-    return edited === undefined
-      ? undefined
-      : refuseBlank(edited, BLANK_COMMENT);
-  }
+  if (body !== undefined) refuseBlank(body.text, BLANK_COMMENT);
 
-  return refuseBlank(supplied, BLANK_COMMENT);
+  return body;
 }
 
 /**

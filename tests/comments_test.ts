@@ -1,4 +1,5 @@
 import { assertEquals } from "testing/asserts.ts";
+import { toAdf } from "../src/adf.ts";
 import { mapComment } from "../src/api/jira.ts";
 import type { JiraCommentResponse } from "../src/api/jira.ts";
 import { renderThread } from "../src/commands/comments/mod.ts";
@@ -162,7 +163,9 @@ Deno.test("a blank line in a body stays blank rather than indented", () => {
 });
 
 Deno.test("comments keep the order they were given, separated by a blank line", () => {
-  const rendered = renderThread([PLAIN, TABULAR, RESTRICTED].map(mapComment));
+  const rendered = renderThread(
+    [PLAIN, TABULAR, RESTRICTED].map((comment) => mapComment(comment)),
+  );
   const ids = rendered
     .split("\n")
     .filter((line) => !line.startsWith("  ") && line.length > 0)
@@ -174,4 +177,15 @@ Deno.test("comments keep the order they were given, separated by a blank line", 
 
 Deno.test("an issue with no comments says so", () => {
   assertEquals(renderThread([] as JiraComment[]), "No comments found.");
+});
+
+Deno.test("a comment reads a key link back bare once its project is cached", () => {
+  const links = { baseUrl: "https://jira.example", projects: new Set(["PCK"]) };
+  const linked = { ...PLAIN, body: toAdf("Follows PCK-1.", links) };
+
+  assertEquals(mapComment(linked, links).body, "Follows PCK-1.");
+  assertEquals(
+    mapComment(linked).body,
+    "Follows [PCK-1](https://jira.example/browse/PCK-1).",
+  );
 });

@@ -19,7 +19,6 @@ import {
   requireSprintFieldId,
   resolveSprintId,
 } from "../../sprint.ts";
-import { omitIfBlank } from "../../text_source.ts";
 import type {
   CachedBoard,
   ClientSowValue,
@@ -38,7 +37,7 @@ export interface NewIssueDraft {
   type?: string;
   summary?: string;
   /** Already read from its Source and checked as expressible. */
-  description?: string;
+  description?: Record<string, unknown>;
   clientSow?: string;
   labels?: string;
   sprint?: string;
@@ -187,7 +186,7 @@ export async function fileNewIssue(
     projectKey,
     summary,
     issueType,
-    description: omitIfBlank(draft.description),
+    description: draft.description,
     parentKey: parentKey ?? epicKey,
     labels,
     assignee,

@@ -120,17 +120,20 @@ async function forward(
   request: Request,
   authorization: string,
 ): Promise<{ exchange: Exchange; response: Response }> {
-  const recorded = await recordedRequest(request.clone());
   const url = new URL(request.url);
+  const sent = (await request.text()).replaceAll(url.origin, FREE_SITE);
+  const body = sent === "" ? undefined : sent;
+  const recorded = await recordedRequest(
+    new Request(request.url, { method: request.method, body }),
+  );
   const headers = new Headers(request.headers);
   for (const name of HEADERS_THE_PROXY_SETS) headers.delete(name);
   headers.set("authorization", authorization);
-  const body = await request.arrayBuffer();
 
   const answer = await fetch(`${FREE_SITE}${url.pathname}${url.search}`, {
     method: request.method,
     headers,
-    body: body.byteLength > 0 ? body : undefined,
+    body,
     redirect: "manual",
   });
   const text = await answer.text();

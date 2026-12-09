@@ -1,4 +1,4 @@
-import { renderAdf, toAdf } from "../adf.ts";
+import { type ProjectLinks, renderAdf } from "../adf.ts";
 import type { BoardConfiguration } from "../board_order.ts";
 import { type JiraIssueLink, renderLinks } from "../links.ts";
 import type {
@@ -214,22 +214,34 @@ export class JiraClient {
   readonly apiToken: string;
   /** Declared projects, for the per-project custom field ids an issue carries. */
   readonly projects: Record<string, ProjectDefaults>;
+  readonly links: ProjectLinks;
 
   constructor(
     config: JiraConfig,
     projects: Record<string, ProjectDefaults> = {},
+    projectKeys: ReadonlySet<string> = new Set(),
   ) {
     this.baseUrl = config.baseUrl.replace(/\/$/, "");
     this.email = config.email;
     this.apiToken = config.apiToken;
     this.projects = projects;
+    this.links = { baseUrl: this.baseUrl, projects: projectKeys };
+  }
+
+  async listProjectKeys(): Promise<string[]> {
+    const projects = await this.request<Array<{ key: string }>>(
+      "/rest/api/3/project",
+      { method: "GET" },
+    );
+
+    return projects.map((project) => project.key);
   }
 
   async createIssue(input: {
     projectKey: string;
     summary: string;
     issueType: string;
-    description?: string;
+    description?: Record<string, unknown>;
     parentKey?: string;
     labels?: string[];
     /** null makes the issue unassigned; leaving it out takes Jira's default. */
@@ -243,7 +255,7 @@ export class JiraClient {
     };
 
     if (input.description) {
-      fields.description = toAdf(input.description);
+      fields.description = input.description;
     }
 
     if (input.assignee !== undefined) {
@@ -297,7 +309,7 @@ export class JiraClient {
       this.listChildren(key).catch(asError),
     ]);
 
-    const issue = mapIssue(response, this.projects);
+    const issue = mapIssue(response, this.projects, this.links);
     if (histories instanceof Error) {
       console.error(`statusSince unavailable: ${histories.message}`);
     } else {
@@ -317,7 +329,9 @@ export class JiraClient {
    */
   private async listChildren(key: string): Promise<IssueChild[]> {
     const issues = await this.searchAll(`parent = ${key} ORDER BY key ASC`);
-    return issues.map((issue) => childOf(mapIssue(issue, this.projects)));
+    return issues.map((issue) =>
+      childOf(mapIssue(issue, this.projects, this.links))
+    );
   }
 
   /**
@@ -367,7 +381,9 @@ export class JiraClient {
       },
     );
 
-    return response.issues.map((issue) => mapIssue(issue, this.projects));
+    return response.issues.map((issue) =>
+      mapIssue(issue, this.projects, this.links)
+    );
   }
 
   /**
@@ -638,7 +654,9 @@ export class JiraClient {
       );
 
       const page = response.comments ?? [];
-      comments.push(...page.map(mapComment));
+      comments.push(
+        ...page.map((comment) => mapComment(comment, this.links)),
+      );
 
       if (page.length === 0) break;
 
@@ -682,7 +700,7 @@ export class JiraClient {
       },
     );
 
-    return mapComment(response);
+    return mapComment(response, this.links);
   }
 
   /**
@@ -729,7 +747,7 @@ export class JiraClient {
       },
     );
 
-    return mapComment(response);
+    return mapComment(response, this.links);
   }
 
   async getTransitions(issueKey: string): Promise<JiraTransition[]> {
@@ -855,12 +873,13 @@ export class JiraClient {
  */
 export function mapIssue(
   issue: JiraIssueResponse,
-  projects: Record<string, ProjectDefaults> = {},
+  projects: Record<string, ProjectDefaults>,
+  links?: ProjectLinks,
 ): JiraIssue {
   const fields = issue.fields ?? {} as JiraIssueFields;
   const raw = fields as unknown as Record<string, unknown>;
   const epic = fields.customfield_10008?.[0];
-  const description = renderAdf(fields.description);
+  const description = renderAdf(fields.description, links);
   const fieldIds = projects[fields.project?.key ?? ""]?.fields;
 
   const mapped: JiraIssue = {
@@ -991,7 +1010,7 @@ export interface WorklogInput {
   issueKey: string;
   timeSpentSeconds: number;
   startedAt?: string;
-  comment?: string;
+  comment?: Record<string, unknown>;
 }
 
 /**
@@ -1032,7 +1051,7 @@ export function worklogBody(input: WorklogInput): Record<string, unknown> {
     body.started = input.startedAt;
   }
   if (input.comment) {
-    body.comment = toAdf(input.comment);
+    body.comment = input.comment;
   }
   return body;
 }
@@ -1066,8 +1085,11 @@ export function formatJiraDate(date: Date): string {
 }
 
 /** A Comment as ergon hands it out, and the `ergon comments --json` contract. */
-export function mapComment(comment: JiraCommentResponse): JiraComment {
-  const body = renderAdf(comment.body);
+export function mapComment(
+  comment: JiraCommentResponse,
+  links?: ProjectLinks,
+): JiraComment {
+  const body = renderAdf(comment.body, links);
   const mapped: JiraComment = {
     id: comment.id,
     body: body.text,

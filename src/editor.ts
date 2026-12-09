@@ -6,6 +6,8 @@
  * worth writing, which is the part worth having in one place.
  */
 
+import type { Draft } from "./text_source.ts";
+
 /** A buffer to put in front of the operator. */
 export interface BufferEdit {
   /** Names the buffer in the temp file and in the "unchanged" report. */
@@ -26,7 +28,7 @@ export interface BufferEdit {
  */
 export async function editInBuffer(
   edit: BufferEdit,
-): Promise<string | undefined> {
+): Promise<Draft | undefined> {
   const editor = Deno.env.get("VISUAL") ?? Deno.env.get("EDITOR");
 
   if (!editor) {
@@ -60,7 +62,9 @@ export async function editInBuffer(
 
     const edited = await Deno.readTextFile(path);
 
-    return edited === edit.current ? undefined : edited;
+    return edited === edit.current
+      ? undefined
+      : { text: edited, label: "editor" };
   } finally {
     await Deno.remove(path).catch(() => {});
   }

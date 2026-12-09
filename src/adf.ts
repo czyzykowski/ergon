@@ -31,7 +31,7 @@ interface AdfNode {
 }
 
 /** As much of an mdast tree as the mapping reads. */
-interface MdNode {
+export interface MdNode {
   type: string;
   value?: string;
   children?: MdNode[];
@@ -42,6 +42,28 @@ interface MdNode {
   checked?: boolean | null;
   lang?: string | null;
   align?: Array<string | null | undefined>;
+  position: { start: MdPoint; end: MdPoint };
+}
+
+export interface MdPoint {
+  line: number;
+  column: number;
+  offset: number;
+}
+
+export interface Refusal {
+  error: UnexpressibleError;
+  node: MdNode;
+}
+
+export interface Conversion {
+  doc: Record<string, unknown>;
+  refusals: Refusal[];
+}
+
+export interface ProjectLinks {
+  baseUrl: string;
+  projects: ReadonlySet<string>;
 }
 
 /** A field read out: the markdown, and what lost its shape getting there. */
@@ -63,10 +85,6 @@ export class UnexpressibleError extends Error {
   /** The construct, as a noun phrase: `an image`. */
   readonly construct: string;
 
-  /** Why ADF has nowhere to put it, so a refusal can be rebuilt with a
-   * different remedy. */
-  readonly reason: string;
-
   constructor(
     construct: string,
     reason: string,
@@ -75,7 +93,6 @@ export class UnexpressibleError extends Error {
     super(`ergon cannot write ${construct}. ${reason} ${remedy}`);
     this.name = "UnexpressibleError";
     this.construct = construct;
-    this.reason = reason;
   }
 }
 
@@ -84,19 +101,134 @@ export class UnexpressibleError extends Error {
  * Expressible set rather than dropping it — ADR 0004's rule, applied to the
  * direction that destroys things.
  */
-export function toAdf(markdown: string): Record<string, unknown> {
-  const tree = fromMarkdown(markdown, {
+export function toAdf(
+  markdown: string,
+  links?: ProjectLinks,
+): Record<string, unknown> {
+  const { doc, refusals: [first] } = convert(parseMarkdown(markdown));
+
+  if (first) throw first.error;
+
+  return links ? linkKeys(doc, links) : doc;
+}
+
+export function namedProjects(markdown: string): Set<string> {
+  return new Set(
+    linkableText(convert(parseMarkdown(markdown)).doc).flatMap((text) =>
+      [...text.matchAll(KEY_TOKEN)].map(([key]) => projectOf(key))
+    ),
+  );
+}
+
+const KEY_TOKEN =
+  /((?<![\p{L}\p{N}_-])[A-Z][A-Z0-9_]+-[0-9]+(?![\p{L}\p{N}_]))/gu;
+
+function projectOf(key: string): string {
+  return key.slice(0, key.lastIndexOf("-"));
+}
+
+function isLinkable(node: AdfNode): boolean {
+  return typeString(node) === "text" &&
+    !markNames(node).some((name) => name === "link" || name === "code");
+}
+
+function linkableText(node: AdfNode): string[] {
+  if (isLinkable(node)) return [textOf(node)];
+  return childrenOf(node)
+    .filter((child) => typeString(child) !== "codeBlock")
+    .flatMap(linkableText);
+}
+
+function linkKeys<T extends AdfNode>(node: T, links: ProjectLinks): T {
+  if (typeString(node) === "codeBlock" || !Array.isArray(node.content)) {
+    return node;
+  }
+
+  return {
+    ...node,
+    content: coalesce(childrenOf(node)).flatMap((child) =>
+      isLinkable(child) ? linkedText(child, links) : [linkKeys(child, links)]
+    ),
+  };
+}
+
+function linkedText(node: AdfNode, links: ProjectLinks): AdfNode[] {
+  return coalesce(
+    textOf(node).split(KEY_TOKEN).flatMap((piece, index) => {
+      if (piece === "") return [];
+
+      return index % 2 === 1 && links.projects.has(projectOf(piece))
+        ? [{
+          ...node,
+          text: piece,
+          marks: [...marksOf(node), {
+            type: "link",
+            attrs: { href: `${links.baseUrl}/browse/${piece}` },
+          }],
+        }]
+        : [{ ...node, text: piece }];
+    }),
+  );
+}
+
+function unlinkKeys(node: AdfNode, links: ProjectLinks): AdfNode {
+  const runs = coalesce(childrenOf(node));
+
+  return {
+    ...node,
+    content: runs.map((child, index) =>
+      readsBare(child, runs[index - 1], runs[index + 1], links)
+        ? withoutLink(child)
+        : unlinkKeys(child, links)
+    ),
+  };
+}
+
+function readsBare(
+  node: AdfNode,
+  previous: AdfNode | undefined,
+  next: AdfNode | undefined,
+  links: ProjectLinks,
+): boolean {
+  const text = textOf(node);
+  const names = markNames(node);
+  const href = stringAttr(
+    marksOf(node).find((mark) => typeString(mark) === "link") ?? {},
+    "href",
+  );
+
+  return text.match(KEY_TOKEN)?.[0] === text && !names.includes("code") &&
+    href === `${links.baseUrl}/browse/${text}` &&
+    links.projects.has(projectOf(text)) &&
+    !/[\p{L}\p{N}_-]$/u.test(textOf(previous ?? {})) &&
+    !/^[\p{L}\p{N}_]/u.test(textOf(next ?? {}));
+}
+
+function withoutLink(node: AdfNode): AdfNode {
+  return {
+    ...node,
+    marks: marksOf(node).filter((mark) => typeString(mark) !== "link"),
+  };
+}
+
+export function parseMarkdown(markdown: string): MdNode {
+  return fromMarkdown(markdown, {
     extensions: [gfm()],
     mdastExtensions: [gfmFromMarkdown()],
   }) as unknown as MdNode;
+}
 
+export function convert(tree: MdNode): Conversion {
+  const refusals: Refusal[] = [];
   let tasks = 0;
 
-  return identify({
+  const doc = identify({
     type: "doc",
     version: 1,
-    content: blocksFrom(tree.children ?? [], "doc"),
+    content: blocksFrom(tree.children as MdNode[], "doc", refusals),
   }, () => `ergon-task-${tasks += 1}`) as Record<string, unknown>;
+
+  return { doc, refusals };
 }
 
 /**
@@ -157,13 +289,16 @@ const NO_ADF_FOR: Record<string, { noun: string; reason: string }> = {
   },
 };
 
-function refuse(node: MdNode): never {
+function refuse(node: MdNode, refusals: Refusal[]): void {
   const known = NO_ADF_FOR[node.type];
 
-  throw new UnexpressibleError(
-    known?.noun ?? `a \`${node.type}\` node`,
-    known?.reason ?? "ADF has nothing to write it as.",
-  );
+  refusals.push({
+    node,
+    error: new UnexpressibleError(
+      known?.noun ?? `a \`${node.type}\` node`,
+      known?.reason ?? "ADF has nothing to write it as.",
+    ),
+  });
 }
 
 /**
@@ -199,40 +334,49 @@ const CONTAINERS = {
 function blocksFrom(
   nodes: MdNode[],
   parent: keyof typeof CONTAINERS,
+  refusals: Refusal[],
 ): AdfNode[] {
   const container = CONTAINERS[parent];
 
   return nodes.map((node) => {
-    const block = blockFrom(node);
+    const block = blockFrom(node, refusals);
 
     if (!container.allows.has(typeString(block))) {
-      throw new UnexpressibleError(
-        `${nounOf(typeString(block))} inside ${nounOf(parent)}`,
-        container.holds,
-        "Move it out.",
-      );
+      refusals.push({
+        node,
+        error: new UnexpressibleError(
+          `${nounOf(typeString(block))} inside ${nounOf(parent)}`,
+          container.holds,
+          "Move it out.",
+        ),
+      });
     }
 
     return block;
   });
 }
 
-function blockFrom(node: MdNode): AdfNode {
+const REFUSED_BLOCK: AdfNode = { type: "paragraph" };
+
+function blockFrom(node: MdNode, refusals: Refusal[]): AdfNode {
   switch (node.type) {
     case "paragraph":
-      return { type: "paragraph", content: inlineFrom(node.children ?? []) };
+      return {
+        type: "paragraph",
+        content: inlineFrom(node.children as MdNode[], refusals),
+      };
 
     case "heading":
       return {
         type: "heading",
         attrs: { level: Math.min(Math.max(node.depth ?? 1, 1), 6) },
-        content: inlineFrom(node.children ?? []),
+        content: inlineFrom(node.children as MdNode[], refusals),
       };
 
     case "blockquote":
       return {
         type: "blockquote",
-        content: blocksFrom(node.children ?? [], "blockquote"),
+        content: blocksFrom(node.children as MdNode[], "blockquote", refusals),
       };
 
     case "thematicBreak":
@@ -246,13 +390,14 @@ function blockFrom(node: MdNode): AdfNode {
       };
 
     case "list":
-      return listFrom(node);
+      return listFrom(node, refusals);
 
     case "table":
-      return tableFrom(node);
+      return tableFrom(node, refusals);
 
     default:
-      refuse(node);
+      refuse(node, refusals);
+      return REFUSED_BLOCK;
   }
 }
 
@@ -260,12 +405,15 @@ function blockFrom(node: MdNode): AdfNode {
  * The first row of a GFM table is its header row, which is the only shape GFM
  * has. A Jira table with no header row is therefore readable but not writable.
  */
-function tableFrom(node: MdNode): AdfNode {
+function tableFrom(node: MdNode, refusals: Refusal[]): AdfNode {
   if ((node.align ?? []).some((alignment) => alignment)) {
-    throw new UnexpressibleError(
-      "a column alignment",
-      "A Jira table has no per-column alignment.",
-    );
+    refusals.push({
+      node,
+      error: new UnexpressibleError(
+        "a column alignment",
+        "A Jira table has no per-column alignment.",
+      ),
+    });
   }
 
   return {
@@ -280,26 +428,29 @@ function tableFrom(node: MdNode): AdfNode {
         type: index === 0 ? "tableHeader" : "tableCell",
         content: [{
           type: "paragraph",
-          content: inlineFrom(cell.children ?? []),
+          content: inlineFrom(cell.children as MdNode[], refusals),
         }],
       })),
     })),
   };
 }
 
-function listFrom(node: MdNode): AdfNode {
+function listFrom(node: MdNode, refusals: Refusal[]): AdfNode {
   const items = node.children ?? [];
   const ticked = items.filter((item) => typeof item.checked === "boolean");
 
   if (ticked.length === items.length && items.length > 0) {
-    return taskListFrom(items);
+    return taskListFrom(items, refusals);
   }
 
   if (ticked.length > 0) {
-    throw new UnexpressibleError(
-      "a list that is only partly a checklist",
-      "A Jira task list is all tasks or none.",
-    );
+    refusals.push({
+      node,
+      error: new UnexpressibleError(
+        "a list that is only partly a checklist",
+        "A Jira task list is all tasks or none.",
+      ),
+    });
   }
 
   return {
@@ -307,74 +458,96 @@ function listFrom(node: MdNode): AdfNode {
     ...(node.ordered ? { attrs: { order: node.start ?? 1 } } : {}),
     content: items.map((item) => ({
       type: "listItem",
-      content: blocksFrom(item.children ?? [], "listItem"),
+      content: blocksFrom(item.children as MdNode[], "listItem", refusals),
     })),
   };
 }
 
-function taskListFrom(items: MdNode[]): AdfNode {
+function taskListFrom(items: MdNode[], refusals: Refusal[]): AdfNode {
   return {
     type: "taskList",
     content: items.map((item) => ({
       type: "taskItem",
       attrs: { state: item.checked ? "DONE" : "TODO" },
-      content: taskContentFrom(item),
+      content: taskContentFrom(item, refusals),
     })),
   };
 }
 
 /** A Jira task is a single line; anything else in the item has nowhere to go. */
-function taskContentFrom(item: MdNode): AdfNode[] {
+function taskContentFrom(item: MdNode, refusals: Refusal[]): AdfNode[] {
   const blocks = item.children ?? [];
   const [line] = blocks;
 
   if (blocks.length !== 1 || line?.type !== "paragraph") {
-    throw new UnexpressibleError(
-      "a block inside a task",
-      "A Jira task holds one line of text.",
-    );
+    refusals.push({
+      node: item,
+      error: new UnexpressibleError(
+        "a block inside a task",
+        "A Jira task holds one line of text.",
+      ),
+    });
+    return blocksFrom(blocks, "doc", refusals);
   }
 
-  return inlineFrom(line.children ?? []);
+  return inlineFrom(line.children as MdNode[], refusals);
 }
 
-function inlineFrom(nodes: MdNode[], marks: AdfNode[] = []): AdfNode[] {
-  return nodes.flatMap((node) => inlineNodeFrom(node, marks));
+function inlineFrom(
+  nodes: MdNode[],
+  refusals: Refusal[],
+  marks: AdfNode[] = [],
+): AdfNode[] {
+  return nodes.flatMap((node) => inlineNodeFrom(node, marks, refusals));
 }
 
-function inlineNodeFrom(node: MdNode, marks: AdfNode[]): AdfNode[] {
+function inlineNodeFrom(
+  node: MdNode,
+  marks: AdfNode[],
+  refusals: Refusal[],
+): AdfNode[] {
   switch (node.type) {
-    // ADF has no soft break, so a wrapped line becomes an explicit one. This
-    // is the canonicalisation the semantic guarantee allows for.
     case "text":
-      return textNodes(node.value ?? "", marks);
+      return [
+        textNode((node.value as string).replace(/\r\n?|\n/g, " "), marks),
+      ];
 
     case "break":
       return [{ type: "hardBreak" }];
 
     case "inlineCode":
-      refuseMarksAroundCode(marks);
+      refuseMarksAroundCode(node, marks, refusals);
       return node.value
         ? [textNode(node.value, [...marks, { type: "code" }])]
         : [];
 
     case "strong":
-      return inlineFrom(node.children ?? [], [...marks, { type: "strong" }]);
+      return inlineFrom(node.children as MdNode[], refusals, [
+        ...marks,
+        { type: "strong" },
+      ]);
 
     case "emphasis":
-      return inlineFrom(node.children ?? [], [...marks, { type: "em" }]);
+      return inlineFrom(node.children as MdNode[], refusals, [
+        ...marks,
+        { type: "em" },
+      ]);
 
     case "delete":
-      return inlineFrom(node.children ?? [], [...marks, { type: "strike" }]);
+      return inlineFrom(node.children as MdNode[], refusals, [
+        ...marks,
+        { type: "strike" },
+      ]);
 
     case "link":
-      return inlineFrom(node.children ?? [], [
+      return inlineFrom(node.children as MdNode[], refusals, [
         ...marks,
         { type: "link", attrs: { href: node.url ?? "" } },
       ]);
 
     default:
-      refuse(node);
+      refuse(node, refusals);
+      return inlineFrom(node.children ?? [], refusals, marks);
   }
 }
 
@@ -389,25 +562,23 @@ const WRAPPING_MARK_NAMES: Record<string, string> = {
  * has no ADF form at all. Jira would reject the document; refusing here names
  * the problem before anything is sent.
  */
-function refuseMarksAroundCode(marks: AdfNode[]): void {
+function refuseMarksAroundCode(
+  node: MdNode,
+  marks: AdfNode[],
+  refusals: Refusal[],
+): void {
   const wrapping = marks.find((mark) => mark.type !== "link");
 
   if (wrapping) {
-    throw new UnexpressibleError(
-      `inline code inside ${WRAPPING_MARK_NAMES[String(wrapping.type)]}`,
-      "Jira's code formatting combines only with a link.",
-      "Move the code out of the formatting, or drop the formatting.",
-    );
+    refusals.push({
+      node,
+      error: new UnexpressibleError(
+        `inline code inside ${WRAPPING_MARK_NAMES[String(wrapping.type)]}`,
+        "Jira's code formatting combines only with a link.",
+        "Move the code out of the formatting, or drop the formatting.",
+      ),
+    });
   }
-}
-
-function textNodes(value: string, marks: AdfNode[]): AdfNode[] {
-  return value
-    .split("\n")
-    .flatMap((line, index) => [
-      ...(index > 0 ? [{ type: "hardBreak" }] : []),
-      ...(line.length > 0 ? [textNode(line, marks)] : []),
-    ]);
 }
 
 function textNode(text: string, marks: AdfNode[]): AdfNode {
@@ -425,11 +596,17 @@ function textNode(text: string, marks: AdfNode[]): AdfNode {
  * The output is markdown a parser can read back, which is what makes `toAdf`
  * its inverse over the Expressible set.
  */
-export function renderAdf(doc: unknown): RenderedMarkdown {
+export function renderAdf(
+  doc: unknown,
+  links?: ProjectLinks,
+): RenderedMarkdown {
   if (!isNode(doc)) return { text: "", degraded: [] };
 
   const degraded = new Set<string>();
-  const text = renderBlocks(childrenOf(doc), degraded);
+  const text = renderBlocks(
+    childrenOf(links ? unlinkKeys(doc, links) : doc),
+    degraded,
+  );
 
   return { text, degraded: [...degraded].sort() };
 }
@@ -712,17 +889,24 @@ function renderContainer(node: AdfNode, degraded: Set<string>): string {
  * `**on****e**`, which is not how anyone writes it and not what parses back.
  */
 function renderInline(nodes: AdfNode[], degraded: Set<string>): string {
-  return coalesce(nodes)
-    .map((node) => renderInlineNode(node, degraded))
+  const runs = coalesce(nodes);
+  const tildes = tildesCouldStrike(runs);
+
+  return runs
+    .map((node) => renderInlineNode(node, degraded, tildes))
     .join("");
 }
 
-function renderInlineNode(node: AdfNode, degraded: Set<string>): string {
+function renderInlineNode(
+  node: AdfNode,
+  degraded: Set<string>,
+  tildes: boolean,
+): string {
   const type = typeString(node);
 
   switch (type) {
     case "text":
-      return renderText(node, degraded);
+      return renderText(node, degraded, tildes);
 
     // A bare newline is a soft break, which CommonMark folds back into a space.
     case "hardBreak":
@@ -757,7 +941,11 @@ function textOf(node: AdfNode): string {
   return typeof node.text === "string" ? node.text : "";
 }
 
-function renderText(node: AdfNode, degraded: Set<string>): string {
+function renderText(
+  node: AdfNode,
+  degraded: Set<string>,
+  tildes: boolean,
+): string {
   const raw = textOf(node);
 
   if (raw.length === 0) return "";
@@ -767,7 +955,9 @@ function renderText(node: AdfNode, degraded: Set<string>): string {
     .map((mark) => mark.type)
     .filter((type): type is string => typeof type === "string");
 
-  let result = names.includes("code") ? codeSpan(raw) : escapeInline(raw);
+  let result = names.includes("code")
+    ? codeSpan(raw)
+    : escapeInline(raw, tildes);
 
   for (const [name, wrapper] of MARK_WRAPPERS) {
     if (names.includes(name)) result = `${wrapper}${result}${wrapper}`;
@@ -826,14 +1016,14 @@ function indent(text: string, first: string, rest: string): string {
  * before ASCII punctuation always renders as that punctuation — whereas
  * escaping too little changes what the text says when it is read back.
  */
-function escapeInline(text: string): string {
+function escapeInline(text: string, tildes: boolean): string {
   let out = "";
 
   for (let index = 0; index < text.length; index += 1) {
     const char = text.charAt(index);
     const next = text.charAt(index + 1);
 
-    if ("\\`*[]~".includes(char)) {
+    if ("\\`*[]".includes(char) || (tildes && char === "~")) {
       out += `\\${char}`;
     } else if (char === "_" && !(isWord(text[index - 1]) && isWord(next))) {
       // Intraword underscores open nothing in CommonMark, so `snake_case`
@@ -855,8 +1045,64 @@ function isWord(char: string | undefined): boolean {
   return char !== undefined && /[0-9A-Za-z]/.test(char);
 }
 
+interface TildeRun {
+  size: number;
+  opens: boolean;
+  closes: boolean;
+}
+
+function tildesCouldStrike(runs: AdfNode[]): boolean {
+  const prose = runs.filter((node) => !markNames(node).includes("code"));
+
+  if (prose.some((node) => markNames(node).includes("strike"))) return true;
+
+  const delimiters = prose.flatMap(tildeRuns);
+
+  return delimiters.some((opener, index) =>
+    opener.opens &&
+    delimiters.slice(index + 1).some((closer) =>
+      closer.closes && closer.size === opener.size
+    )
+  );
+}
+
+function tildeRuns(node: AdfNode): TildeRun[] {
+  const text = textOf(node);
+
+  return [...text.matchAll(/~+/g)]
+    .filter(([run]) => run.length <= 2)
+    .map(({ 0: run, index }) => {
+      const before = text.charAt(index - 1);
+      const after = text.charAt(index + run.length);
+
+      return {
+        size: run.length,
+        opens: after === "" || isWordCharacter(after) ||
+          (isPunctuation(after) && !isWordCharacter(before)),
+        closes: before === "" || isWordCharacter(before) ||
+          (isPunctuation(before) && !isWordCharacter(after)),
+      };
+    });
+}
+
+function isWordCharacter(char: string): boolean {
+  return char !== "" && !/[\s\p{P}\p{S}]/u.test(char);
+}
+
+function isPunctuation(char: string): boolean {
+  return /[\p{P}\p{S}]/u.test(char);
+}
+
+function markNames(node: AdfNode): string[] {
+  return marksOf(node).map(typeString);
+}
+
 /** Escape a line that would otherwise open a block rather than continue one. */
 function escapeBlockStart(line: string): string {
+  if (/^ {0,3}~{3}/.test(line)) {
+    return line.replace(/~+/, (fence) => fence.replaceAll("~", "\\~"));
+  }
+
   const ordered = line.match(/^( {0,3})(\d{1,9})([.)])(?=[ \t]|$)/);
 
   if (ordered) {
@@ -931,13 +1177,16 @@ export interface ReplaceVerdict {
  * types cannot answer it: a table with merged cells holds only Expressible node
  * types, so a type check waves it through and `colspan` vanishes with no undo.
  */
-export function canReplace(doc: unknown): ReplaceVerdict {
+export function canReplace(
+  doc: unknown,
+  links?: ProjectLinks,
+): ReplaceVerdict {
   if (!isNode(doc)) return { ok: true, differences: [] };
 
   let produced: unknown;
 
   try {
-    produced = toAdf(renderAdf(doc).text);
+    produced = toAdf(renderAdf(doc, links).text, links);
   } catch (error) {
     return {
       ok: false,
@@ -948,7 +1197,7 @@ export function canReplace(doc: unknown): ReplaceVerdict {
   }
 
   const found = new Set<string>();
-  compare(doc, produced as AdfNode, found);
+  compare(links ? linkKeys(doc, links) : doc, produced as AdfNode, found);
 
   return { ok: found.size === 0, differences: [...found].sort() };
 }

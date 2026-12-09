@@ -7,12 +7,19 @@
  * what counts as nothing arriving, is decided here once.
  */
 
-import { toAdf, UnexpressibleError } from "./adf.ts";
+import {
+  checkDraft,
+  type Finding,
+  formatFinding,
+  SUSPECT_RULES,
+  type SuspectRule,
+  waiveExisting,
+} from "./check.ts";
 
 /** Where a rich-text value is read from. */
 type Source =
   | { kind: "inline"; text: string }
-  | { kind: "stdin" }
+  | { kind: "stdin"; path: "-" }
   | { kind: "file"; path: string };
 
 /** How a command spells its rich-text flags, and what the text is. */
@@ -32,6 +39,13 @@ export interface SourceFlags {
    * would leave nothing to answer. The glossary's word, not a synonym for it.
    */
   interactive?: boolean;
+  allow: ReadonlySet<SuspectRule>;
+  replacement?: boolean;
+}
+
+export interface Draft {
+  text: string;
+  label: string;
 }
 
 /** How stdin is read, so that a test can hand over something else. */
@@ -49,14 +63,74 @@ export type StdinReader = () => Promise<string>;
 export async function readRichText(
   flags: SourceFlags,
   readStdin: StdinReader = readRealStdin,
-): Promise<string | undefined> {
+): Promise<Draft | undefined> {
   const source = planSource(flags);
   if (!source) return undefined;
 
-  const text = await readSource(source, flags.subject, readStdin);
-  assertExpressible(text, source);
+  const draft = {
+    text: await readSource(source, flags.subject, readStdin),
+    label: source.kind === "inline" ? flags.flag : source.path,
+  };
 
-  return text;
+  assertWritable(
+    draft,
+    flags.replacement ? EVERY_SUSPECT_RULE : flags.allow,
+  );
+
+  return draft;
+}
+
+export async function readDraft(
+  path: string,
+  readStdin: StdinReader = readRealStdin,
+): Promise<Draft> {
+  return {
+    text: await readSource(sourceAt(path), "draft", readStdin),
+    label: path,
+  };
+}
+
+const EVERY_SUSPECT_RULE: ReadonlySet<SuspectRule> = new Set(SUSPECT_RULES);
+
+const REFUSED = "Nothing was written. Fix the draft, checking it with " +
+  "`ergon check`, or pass --allow <rule> for a Suspect match you meant.";
+
+export function assertWritable(
+  draft: Draft,
+  allow: ReadonlySet<SuspectRule>,
+): void {
+  refuseFindings(draft, checkDraft({ markdown: draft.text, allow }));
+}
+
+export function assertReplaceable(
+  draft: Draft,
+  allow: ReadonlySet<SuspectRule>,
+  current: string,
+): void {
+  const { findings, notes } = waiveExisting(
+    checkDraft({ markdown: draft.text, allow }),
+    current,
+  );
+
+  for (const note of notes) {
+    console.error(
+      `note: ${note.line}:${note.col}: ${note.rule}: already in the current content`,
+    );
+  }
+
+  refuseFindings(draft, findings);
+}
+
+function refuseFindings(draft: Draft, findings: Finding[]): void {
+  if (findings.length > 0) {
+    throw new Error(
+      [
+        ...findings.map((finding) => formatFinding(draft.label, finding)),
+        REFUSED,
+      ]
+        .join("\n"),
+    );
+  }
 }
 
 /**
@@ -91,21 +165,20 @@ function planSource(flags: SourceFlags): Source | undefined {
 }
 
 function namedSource(flags: SourceFlags): Source | undefined {
-  if (flags.file !== undefined) {
-    return flags.file === "-" ? { kind: "stdin" } : {
-      kind: "file",
-      path: flags.file,
-    };
-  }
+  if (flags.file !== undefined) return sourceAt(flags.file);
 
   if (flags.inline !== undefined) {
-    return flags.inline === "-" ? { kind: "stdin" } : {
+    return flags.inline === "-" ? sourceAt("-") : {
       kind: "inline",
       text: flags.inline,
     };
   }
 
   return undefined;
+}
+
+function sourceAt(path: string): Source {
+  return path === "-" ? { kind: "stdin", path } : { kind: "file", path };
 }
 
 /**
@@ -152,33 +225,6 @@ async function readFile(path: string): Promise<string> {
 
 function readRealStdin(): Promise<string> {
   return new Response(Deno.stdin.readable).text();
-}
-
-/**
- * Refuse markdown ADR 0010 will not write, at the moment the Source is read
- * rather than at the moment the issue is created. The refusal is the same
- * either way; what moves is when it lands — before the prompts and before the
- * first Jira call, rather than after six answers and two round-trips.
- *
- * The cost is parsing the body twice, which is a pure in-memory parse of a
- * document small enough to be a ticket.
- */
-function assertExpressible(text: string, source: Source): void {
-  try {
-    toAdf(text);
-  } catch (error) {
-    // A draft in a file is a draft the caller can open, so the remedy names it
-    // instead of saying "the markdown". A pipe has no name to give.
-    if (error instanceof UnexpressibleError && source.kind === "file") {
-      throw new UnexpressibleError(
-        error.construct,
-        error.reason,
-        `Rewrite ${source.path} without it.`,
-      );
-    }
-
-    throw error;
-  }
 }
 
 /**

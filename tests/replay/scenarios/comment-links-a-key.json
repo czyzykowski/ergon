@@ -1,0 +1,169 @@
+{
+  "command": [
+    "comment",
+    "SCRUM-{{issue:2}}",
+    "--body",
+    "Follows SCRUM-{{issue:1}}."
+  ],
+  "liveCommand": [
+    "comment",
+    "SCRUM-3",
+    "--body",
+    "Follows SCRUM-2."
+  ],
+  "code": 0,
+  "stdout": "Added comment 10001 to SCRUM-2\n",
+  "stderr": "",
+  "exchanges": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/rest/api/3/project",
+        "query": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json;charset=UTF-8"
+        },
+        "body": [
+          {
+            "expand": "description,lead,issueTypes,url,projectKeys,permissions,insight",
+            "self": "{{baseUrl}}/rest/api/3/project/{{id:1}}",
+            "id": "{{id:1}}",
+            "key": "SCRUM",
+            "name": "My Software Team",
+            "avatarUrls": {
+              "48x48": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404",
+              "24x24": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=small",
+              "16x16": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=xsmall",
+              "32x32": "{{baseUrl}}/rest/api/3/universal_avatar/view/type/project/avatar/10404?size=medium"
+            },
+            "projectTypeKey": "software",
+            "simplified": true,
+            "style": "next-gen",
+            "isPrivate": false,
+            "properties": {},
+            "entityId": "75d4dddd-49e1-43b6-8580-dc8717946883",
+            "uuid": "75d4dddd-49e1-43b6-8580-dc8717946883"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/rest/api/3/issue/SCRUM-{{issue:2}}/comment",
+        "query": {},
+        "body": {
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Follows "
+                  },
+                  {
+                    "type": "text",
+                    "text": "SCRUM-{{issue:1}}",
+                    "marks": [
+                      {
+                        "type": "link",
+                        "attrs": {
+                          "href": "{{baseUrl}}/browse/SCRUM-{{issue:1}}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "content-type": "application/json;charset=UTF-8",
+          "location": "{{baseUrl}}/rest/api/3/issue/10002/comment/{{id:1}}"
+        },
+        "body": {
+          "self": "{{baseUrl}}/rest/api/3/issue/10002/comment/{{id:1}}",
+          "id": "{{id:1}}",
+          "author": {
+            "self": "{{baseUrl}}/rest/api/3/user?accountId={{account:1}}",
+            "accountId": "{{account:1}}",
+            "emailAddress": "{{email:1}}",
+            "avatarUrls": {
+              "48x48": "{{avatar:1}}",
+              "24x24": "{{avatar:1}}",
+              "16x16": "{{avatar:1}}",
+              "32x32": "{{avatar:1}}"
+            },
+            "displayName": "{{name:1}}",
+            "active": true,
+            "timeZone": "Europe/Warsaw",
+            "accountType": "atlassian"
+          },
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Follows "
+                  },
+                  {
+                    "type": "text",
+                    "text": "SCRUM-{{issue:1}}",
+                    "marks": [
+                      {
+                        "type": "link",
+                        "attrs": {
+                          "href": "{{baseUrl}}/browse/SCRUM-{{issue:1}}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "."
+                  }
+                ]
+              }
+            ]
+          },
+          "updateAuthor": {
+            "self": "{{baseUrl}}/rest/api/3/user?accountId={{account:1}}",
+            "accountId": "{{account:1}}",
+            "emailAddress": "{{email:1}}",
+            "avatarUrls": {
+              "48x48": "{{avatar:1}}",
+              "24x24": "{{avatar:1}}",
+              "16x16": "{{avatar:1}}",
+              "32x32": "{{avatar:1}}"
+            },
+            "displayName": "{{name:1}}",
+            "active": true,
+            "timeZone": "Europe/Warsaw",
+            "accountType": "atlassian"
+          },
+          "created": "{{time:1}}",
+          "updated": "{{time:1}}",
+          "jsdPublic": true
+        }
+      }
+    }
+  ]
+}
